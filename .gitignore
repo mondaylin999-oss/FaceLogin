@@ -69,10 +69,15 @@ logs/*
 *.log
 doctor-report.txt
 
-# --- Models (large binaries, downloaded on first run) ----------------------
+# --- Models (large binaries; fetch with verify/download_model.py) ----------
+# Not committed: buffalo_l is 326 MB, and the InsightFace pretrained models are
+# licensed for non-commercial research use, so redistributing them in your repo
+# is not obviously yours to do. The folder and its README stay tracked.
 .insightface/
 models_cache/
 *.onnx
+insightface_model/models/*
+!insightface_model/models/.gitkeep
 
 # --- Editors / OS ----------------------------------------------------------
 .vscode/*

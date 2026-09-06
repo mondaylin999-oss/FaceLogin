@@ -494,3 +494,71 @@ def test_index_survives_a_corrupt_row(client, logged_in, detector, enrol, db):
     get_index().invalidate()
     assert get_index().warm() == 2           # the good rows still load
     assert identity_service.identify([embedding]).matched is True
+
+
+# --- 9. Model-pack compatibility (buffalo_sc vs buffalo_l) -------------
+def test_yaw_works_without_a_pose_estimate(app, detector):
+    """buffalo_sc has no landmark model, so InsightFace sets no `pose`.
+
+    Verified against the real pack: `getattr(face, "pose", None)` is None
+    there. The head-turn liveness check must still work, using the five
+    detector keypoints. This test locks that path in.
+    """
+    service = get_face_service(app.config)
+
+    # pose_yaw=None -> the FakeFace has no `pose` attribute at all.
+    for ratio, expect_positive in ((0.9, True), (-0.9, False)):
+        detector.push([FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=ratio)])
+        sample = service.analyse_payload(make_frame())
+        assert abs(sample.yaw) > 16.0, "a clear head turn must exceed the threshold"
+        assert (sample.yaw > 0) is expect_positive, "the sign must come from the keypoints"
+
+    detector.push([FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.0)])
+    assert abs(service.analyse_payload(make_frame()).yaw) < 10.0
+
+
+def test_pose_magnitude_is_used_when_available(app, detector):
+    """buffalo_l provides 3D landmarks, so the pose estimate supplies degrees."""
+    service = get_face_service(app.config)
+    detector.push([
+        FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.5, pose_yaw=42.0)
+    ])
+    sample = service.analyse_payload(make_frame())
+    assert sample.yaw == pytest.approx(42.0, abs=0.1)
+
+
+def test_a_malformed_pose_falls_back_to_keypoints(app, detector):
+    """A pose array of the wrong shape must not break sign-in."""
+    service = get_face_service(app.config)
+    face = FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.9)
+    face.pose = np.array([1.0], dtype=np.float32)   # too short to be [p, y, r]
+    detector.push([face])
+    sample = service.analyse_payload(make_frame())
+    assert sample.yaw > 16.0
+
+
+def test_liveness_evaluates_a_keypoint_only_yaw(app):
+    """The challenge check works on a yaw derived from keypoints alone."""
+    from services import liveness
+
+    app.config.update(LIVENESS_YAW_THRESHOLD=16.0, LIVENESS_CENTER_YAW_MAX=10.0)
+    assert liveness.evaluate("left", 40.0, app.config)[0] is True
+    assert liveness.evaluate("left", 5.0, app.config)[0] is False
+    assert liveness.evaluate("right", -40.0, app.config)[0] is True
+    assert liveness.evaluate("center", 2.0, app.config)[0] is True
+    assert liveness.evaluate("center", 30.0, app.config)[0] is False
+
+
+def test_the_shipped_model_root_is_resolved(app, tmp_path):
+    """A project-local insightface_model/models/ folder is picked up as root."""
+    service = get_face_service(app.config)
+
+    app.config["INSIGHTFACE_ROOT"] = str(tmp_path / "explicit")
+    assert service._resolve_model_root() == str(tmp_path / "explicit")
+
+    app.config["INSIGHTFACE_ROOT"] = ""
+    app.config["BASE_DIR"] = tmp_path
+    assert service._resolve_model_root() == ""          # no models/ dir yet
+
+    (tmp_path / "insightface_model" / "models").mkdir(parents=True)
+    assert service._resolve_model_root() == str(tmp_path / "insightface_model")

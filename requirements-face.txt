@@ -1,57 +1,50 @@
 # ===========================================================================
 #  FaceLogin -- FACE RECOGNITION dependencies
 #
-#  Install this AFTER requirements.txt:
-#
 #      pip install -r requirements-face.txt
 #
-#  Without it the application runs perfectly well with password sign-in only.
-#  The face endpoints answer 503 "Face sign-in is unavailable", and the
-#  start-up log says so in one clear line. Nothing crashes.
+#  Install this AFTER requirements.txt. Without it the application still runs
+#  with password sign-in; the face endpoints answer 503 and say so.
 #
 #  ---------------------------------------------------------------------------
-#  WINDOWS: pip install insightface FAILS unless a C++ compiler is present
+#  IF YOU HIT "Failed building wheel for insightface" -- READ THIS
 #  ---------------------------------------------------------------------------
-#  insightface publishes no Windows wheel on PyPI, only a source archive, and
-#  building it needs Microsoft C++ Build Tools. If you see
+#  That error comes from insightface 0.7.3, which PyPI ships as source only.
+#  Installing it compiles Cython and C++ extensions, and that needs Microsoft
+#  C++ Build Tools on Windows.
 #
-#      ERROR: Failed building wheel for insightface
-#      ERROR: Could not build wheels for insightface
+#  insightface 1.0.0 dropped those extensions. It publishes a pure-Python
+#  wheel (insightface-1.0.1-py3-none-any.whl) that installs on Windows, macOS
+#  and Linux with NO COMPILER AT ALL. The compiler-only extras (cython,
+#  albumentations) moved to an optional "face3d" extra this project does not
+#  use.
 #
-#  you have three options. README1.md, "Installing the face stack on Windows",
-#  explains the trade-offs.
+#  So: do not pin 0.7.3. The floor below is deliberate.
+#  Verified working: insightface 1.0.1 + onnxruntime 1.25.0, buffalo_sc and
+#  buffalo_l, FaceAnalysis / prepare / get / normed_embedding / kps unchanged.
 #
-#    1. Install the compiler (official route, ~2-7 GB, works forever after):
-#         https://visualstudio.microsoft.com/visual-cpp-build-tools/
-#       Tick "Desktop development with C++", install, REBOOT, then:
-#         pip install -r requirements-face.txt
-#
-#    2. Use conda, which ships a prebuilt insightface:
-#         conda install -c conda-forge insightface
-#
-#    3. Use a community-built wheel (fast, but a third-party binary -- only
-#       do this if you accept that trade-off; see README1.md):
-#         pip install onnxruntime==1.18.0
-#         pip install <path-to>\insightface-0.7.3-cp310-cp310-win_amd64.whl
-#
-#  Match the wheel to your Python: cp310 = 3.10, cp311 = 3.11, cp312 = 3.12.
-#  Check yours with:  python --version
+#  If you are stuck on 0.7.3 for some other reason, README1.md section 2.1
+#  lists the three ways to get it built.
 # ===========================================================================
 
-# The ONNX inference runtime. Ships wheels for Windows/macOS/Linux -- this
-# part never needs a compiler.
-onnxruntime==1.18.0
+# Pure-Python wheel from 1.0.0 onwards -- this is what avoids the compiler.
+insightface>=1.0.1,<2.0
 
-# Cython and a build backend must exist BEFORE insightface is built from
-# source, otherwise the build fails before it reaches the compiler error.
-Cython==3.0.10
-setuptools>=68
-wheel
+# The ONNX inference runtime. Ships wheels for every platform.
+# Pin down if you need reproducibility; 1.18+ is fine.
+onnxruntime>=1.18.0
 
-# Detection + recognition models (buffalo_l). Source-only on Windows.
-insightface==0.7.3
+# Pulled in by insightface; listed so a fresh install is explicit.
+onnx>=1.16.0
+scikit-image>=0.22.0
+scipy>=1.11.0
+tqdm>=4.66.0
+requests>=2.31.0
 
-# Pulled in by insightface; pinned so a fresh install is reproducible.
-scikit-image==0.24.0
-scipy==1.13.1
-albumentations==1.4.8
+# NOTE: the model pack itself is NOT a pip package.
+# Fetch it once, into the project folder, so nothing downloads at sign-in time:
+#
+#     python verify/download_model.py buffalo_sc     # 16 MB, fast
+#     python verify/download_model.py buffalo_l      # 326 MB, most accurate
+#
+# See README1.md, "Choosing a model pack".

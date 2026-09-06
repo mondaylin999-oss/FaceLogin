@@ -137,7 +137,19 @@ class BaseConfig:
     FACE_BLUR_MIN_VARIANCE: float = _env_float("FACE_BLUR_MIN_VARIANCE", 45.0)
 
     # -- InsightFace model -------------------------------------------------
+    #: "buffalo_l" (326 MB, most accurate, includes 3D landmarks so head pose
+    #: is measured directly) or "buffalo_sc" (16 MB, detection + recognition
+    #: only). Both produce 512-dimension embeddings, so the storage format and
+    #: the distance maths are identical; only accuracy differs.
+    #: See README1.md, "Choosing a model pack".
     INSIGHTFACE_MODEL: str = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
+    #: Where InsightFace looks for (and downloads) model packs. It expects a
+    #: "models/<pack name>/" folder underneath.  Leave blank to use the
+    #: project-local `insightface_model/` folder when it exists, and otherwise
+    #: fall back to InsightFace's own default (~/.insightface).
+    #: Pointing this at a folder you ship yourself means no 326 MB download on
+    #: first run, and the app works with no internet access at all.
+    INSIGHTFACE_ROOT: str = os.environ.get("INSIGHTFACE_ROOT", "")
     INSIGHTFACE_HOME: str = os.environ.get("INSIGHTFACE_HOME", "")
     #: "CPUExecutionProvider" unless you deliberately configured CUDA.
     INSIGHTFACE_PROVIDERS: str = os.environ.get(
@@ -160,6 +172,13 @@ class BaseConfig:
     #: Flip left/right if your webcam mirrors the image in hardware and the
     #: "turn left" / "turn right" challenges feel reversed.
     LIVENESS_INVERT_YAW: bool = _env_bool("LIVENESS_INVERT_YAW", False)
+    #: Only used when the model pack provides no 3D pose (buffalo_sc). The
+    #: nose-offset ratio is multiplied by this to get degree-like units.
+    #: Measured against buffalo_l's true pose on a near-frontal face, 75.0
+    #: over-reads small angles, which makes the turn challenge lenient. Raise
+    #: LIVENESS_YAW_THRESHOLD to about 30 on buffalo_sc, or lower this scale,
+    #: if you want the same strictness as buffalo_l. README1.md section 9.1.
+    LIVENESS_KPS_YAW_SCALE: float = _env_float("LIVENESS_KPS_YAW_SCALE", 75.0)
     #: How many consecutive frames may fail a challenge before the whole
     #: attempt is abandoned (stops an attacker from grinding the check).
     LIVENESS_MAX_ATTEMPTS: int = _env_int("LIVENESS_MAX_ATTEMPTS", 40)

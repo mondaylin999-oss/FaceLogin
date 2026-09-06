@@ -122,62 +122,108 @@ ERROR: Could not build wheels for insightface, which is required to
        install pyproject.toml-based projects
 ```
 
-that is the expected result on a Windows machine with no C++ compiler.
-`insightface` ships only a source archive on PyPI; pip has to compile its
-Cython and C++ extensions, and there is nothing to compile with.
+**you were pinned to `insightface==0.7.3`.** That release is source-only on
+PyPI: installing it compiles Cython and C++ extensions, which needs Microsoft
+C++ Build Tools. pip stops at the first failure, so nothing else in the
+requirements file installs either — which is why the next error is a baffling
+`No module named 'click'`.
 
-**First, confirm the app itself is fine:**
+**The fix is a version floor, not a compiler.** `insightface` 1.0.0 dropped the
+compiled extensions and publishes a pure-Python wheel:
+
+```
+insightface-1.0.1-py3-none-any.whl
+```
+
+`py3-none-any` means it installs on Windows, macOS and Linux, on any Python 3,
+with no build step at all. The compiler-only extras (`cython`,
+`albumentations`) moved to an optional `face3d` extra this project does not
+use. `requirements-face.txt` therefore pins `insightface>=1.0.1,<2.0`.
 
 ```bat
 venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt          :: core — always works
+pip install -r requirements-face.txt     :: face stack — no compiler needed
+python verify\download_model.py buffalo_sc   :: 16 MB, or buffalo_l for 326 MB
 python app.py
 ```
 
-It starts, and everything except face sign-in works. The log says so plainly:
+**Verified, not assumed:** insightface 1.0.1 with onnxruntime 1.25.0, loading
+`buffalo_sc` through this project's own `FaceService`, produced 512-d
+embeddings and 5-point keypoints on real photographs. The API this project
+uses — `FaceAnalysis`, `.prepare()`, `.get()`, `face.bbox`, `face.kps`,
+`face.det_score`, `face.normed_embedding` — is unchanged from 0.7.3.
 
-```
-ERROR Face recognition is NOT available: InsightFace is not installed.
-      Password sign-in still works. Fix the model, then restart.
-```
+<details>
+<summary>If you are stuck on 0.7.3 for some other reason</summary>
 
-**Then pick one of three ways to add face recognition:**
-
-| | Route | Time / size | Trade-off |
+| | Route | Cost | Trade-off |
 |---|---|---|---|
-| **1** | [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) → tick **Desktop development with C++** → install → **reboot** → `pip install -r requirements-face.txt` | 20–40 min, 2–7 GB | The official route. Fixes this permanently for every Python package you will ever install |
-| **2** | `conda install -c conda-forge insightface` | ~5 min | Needs Miniconda/Anaconda, and moves you off plain venv |
-| **3** | A community-built wheel, e.g. from [hanamizuki-ai/pypi-wheels](https://huggingface.co/hanamizuki-ai/pypi-wheels/tree/main/insightface) | ~2 min | Fastest, but it is a **third-party binary from an unofficial source**. Only acceptable if you accept running someone else's compiled code |
+| 1 | [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) → **Desktop development with C++** → install → **reboot** | 20–40 min, 2–7 GB | Official; fixes every future source build too |
+| 2 | `conda install -c conda-forge insightface` | ~5 min | Needs Miniconda; moves you off plain venv |
+| 3 | A community wheel, e.g. [hanamizuki-ai/pypi-wheels](https://huggingface.co/hanamizuki-ai/pypi-wheels/tree/main/insightface) | ~2 min | A third-party binary from an unofficial source |
 
-For route 3, match the wheel to your Python — `python --version` first:
+</details>
 
-```bat
-:: Python 3.10 → cp310, 3.11 → cp311, 3.12 → cp312
-venv\Scripts\activate
-pip install onnxruntime==1.18.0
-pip install C:\path\to\insightface-0.7.3-cp310-cp310-win_amd64.whl
-python verify\verify_setup.py     :: section 5 should now say the model loaded
+### 2.2 Choosing a model pack
+
+The Python package is not the model. InsightFace downloads a *model pack* the
+first time it processes a face — 326 MB, in the middle of somebody's first
+sign-in, and it fails outright with no internet. Fetch it once instead:
+
+```bash
+python verify/download_model.py buffalo_sc     # 16 MB
+python verify/download_model.py buffalo_l      # 326 MB (the default)
+python verify/download_model.py --list         # what is installed
 ```
 
-Route 1 is the one to choose if this project is going on your CV. "I installed
-the build toolchain" is a normal developer answer; "I downloaded a stranger's
-`.whl`" is a question you would rather not be asked in an interview.
+It lands in `insightface_model/models/<name>/` inside the project.
+`FaceService._resolve_model_root()` finds it there and passes it to
+`FaceAnalysis(root=...)`, so nothing downloads at sign-in time and the app runs
+completely offline. Copy that folder to another machine and it works there too.
 
-**Whichever route you take**, the first face request downloads the `buffalo_l`
-model pack (~300 MB) into `%USERPROFILE%\.insightface`.
+| | size | detector | recogniser | head pose | embedding |
+|---|---|---|---|---|---|
+| **`buffalo_sc`** | 16 MB | SCRFD-500MF | MBF@WebFace600K | estimated from 5 keypoints | 512-d |
+| **`buffalo_l`** | 326 MB | SCRFD-10GF | ResNet50@WebFace600K | measured from 3D landmarks | 512-d |
 
-**Or just double-click `doctor.bat`.** It creates the venv, installs
-everything, checks Python, `.env`, PostgreSQL, the schema, the InsightFace
-model and the folder permissions, runs the test suite, and writes the whole
-transcript to `doctor-report.txt`. When something is wrong, that one file
-contains every command and every error — and no passwords.
+**Both output 512 dimensions**, so the column format, the stored embeddings and
+the cosine maths are identical — you can switch packs without a schema change.
+Accuracy differs, so re-measure after switching:
 
-> **First run downloads the model.** InsightFace fetches the `buffalo_l` pack
-> (~300 MB) into `%USERPROFILE%\.insightface` the first time it starts. Give it
-> a few minutes and a working internet connection. Everything except face
-> recognition works without it.
+```bash
+python verify/tune_threshold.py samples/
+```
 
----
+**One design consequence worth knowing.** `buffalo_sc` contains no landmark
+model, so InsightFace sets no head pose — `getattr(face, "pose", None)` really
+does return `None` there. That is exactly why `_measure_yaw()` takes the
+*sign* of the yaw from the five detector keypoints and uses the pose estimate
+only for the *magnitude*: the liveness challenges keep working on either pack,
+and the sign convention cannot silently flip between them. There are four
+tests covering both paths (`test_yaw_works_without_a_pose_estimate`,
+`test_pose_magnitude_is_used_when_available`, and two more).
+
+**A measured example.** Running this project's own pipeline on `buffalo_sc`
+over six different faces, with three variants of each (original, mirrored,
+downscaled + JPEG-recompressed):
+
+```
+genuine    n=  18  min=0.028  p05=0.033  median=0.071  p95=0.131  max=0.144
+impostor   n= 135  min=0.737  p05=0.815  median=0.967  p95=1.036  max=1.048
+```
+
+A gap from 0.131 to 0.815 — the 0.50 default sits comfortably in the middle.
+Do not read that as "0.50 is right for you": those genuine pairs are
+augmentations of one photograph, not the same person on different days under
+different light, so your real genuine distances will be larger. It does show
+the pipeline and the maths are sound, and that a 16 MB pack separates
+strangers perfectly well. Measure your own with `tune_threshold.py`.
+
+> **Licence.** The InsightFace pretrained models are published **for
+> non-commercial research purposes only**. That is why no pack is committed to
+> this repository, and why `.gitignore` excludes `insightface_model/models/`.
+> Check the upstream terms before shipping commercially.
 
 ## 3. PostgreSQL & pgAdmin 4 — the full guide
 
@@ -381,15 +427,20 @@ prints the database URL with the password replaced by `***`.
 
 | Variable | Default | Notes |
 |---|---|---|
-| `INSIGHTFACE_MODEL` | `buffalo_l` | 512-d embeddings. `buffalo_s` is faster and less accurate |
+| `INSIGHTFACE_MODEL` | `buffalo_l` | `buffalo_l` (326 MB) or `buffalo_sc` (16 MB). Both are 512-d — section 2.2 |
+| `INSIGHTFACE_ROOT` | *(blank)* | Model folder. Blank = use the project's `insightface_model/` if present, else InsightFace's default. Set it to run offline |
 | `INSIGHTFACE_PROVIDERS` | `CPUExecutionProvider` | `CUDAExecutionProvider,CPUExecutionProvider` if you have set up GPU ONNX Runtime |
-| `INSIGHTFACE_HOME` | *(blank)* | Where the model pack lives; blank = `~/.insightface` |
+| `INSIGHTFACE_HOME` | *(blank)* | Legacy fallback; only used when neither of the two above applies |
 | `FACE_EAGER_LOAD` | `true` | Load at start-up (slow boot, fast first login) or lazily |
 
-> **Changing the model invalidates every enrolled face.** A `buffalo_s`
-> embedding is not comparable with a `buffalo_l` one. The index detects the
-> dimension mismatch, logs an error and refuses to match rather than silently
-> misbehaving — but everyone has to re-enrol.
+> **Changing the recogniser invalidates every enrolled face.** `buffalo_sc`
+> and `buffalo_l` both output 512 dimensions, so the *dimension* guard will not
+> catch the swap — but the vectors come from different networks and are not
+> comparable, so recognition quietly degrades. Treat a pack change as a
+> re-enrolment event: tell users to re-register, or clear `face_data`. A pack
+> with a different width (some third-party models are 128-d or 256-d) *is*
+> caught: the index logs the mismatch and refuses to match rather than
+> misbehaving.
 
 ### Liveness
 
@@ -724,6 +775,15 @@ differs between model packs, and a wrong sign would make "turn left"
 impossible to pass. Deriving the sign from geometry we control removes that
 class of bug entirely. `LIVENESS_INVERT_YAW=true` handles webcams that mirror
 in hardware.
+
+**Calibration differs between packs.** Measured on the same near-frontal face:
+`buffalo_l`'s 3D pose reported a true yaw of **-1.7 deg**, while `buffalo_sc`'s
+keypoint estimate (`ratio x LIVENESS_KPS_YAW_SCALE`, default 75.0) read
+**-13.8 deg**. The keypoint mapping over-reads small angles, so the default
+16-degree turn threshold is *more lenient* on `buffalo_sc` than on
+`buffalo_l`. If you run `buffalo_sc` and want equal strictness, either raise
+`LIVENESS_YAW_THRESHOLD` to about 30 or lower `LIVENESS_KPS_YAW_SCALE`. Both
+are environment variables; neither is a magic number in the code.
 
 **Where the state lives.** Embeddings are biometric data and must never reach
 the browser, so they cannot go in Flask's signed-cookie session.
@@ -1142,7 +1202,8 @@ FaceLogin/
 ├── wsgi.py                 Production entry point (waitress / gunicorn)
 ├── config.py               Development / Production / Testing configuration
 ├── extensions.py           db, login_manager, csrf, limiter, migrate singletons
-├── requirements.txt        Pinned dependencies
+├── requirements.txt        Core dependencies — all prebuilt wheels
+├── requirements-face.txt   InsightFace + ONNX Runtime, installed separately
 ├── .env.example            Every setting, documented, no real credentials
 ├── .gitignore              Secrets, biometric data, venv, caches, logs
 ├── pytest.ini              Test configuration
@@ -1208,7 +1269,12 @@ FaceLogin/
 │   ├── verify_setup.py     Environment self-check
 │   ├── verify_api.py       Live HTTP check against a running server
 │   ├── tune_threshold.py   Measure FACE_DISTANCE_THRESHOLD from real photos
+│   ├── download_model.py   Fetch a model pack into the project (offline-ready)
 │   └── README.md           How and when to run each
+│
+├── insightface_model/      Model packs live here; nothing downloads at runtime
+│   ├── models/<pack>/      e.g. buffalo_sc/det_500m.onnx + w600k_mbf.onnx
+│   └── README.md           Which pack, where to put it, the licence
 │
 ├── tests/
 │   ├── conftest.py         Fixtures + the fake detector and fake frames
@@ -1408,19 +1474,23 @@ Run `database/schema.sql` in pgAdmin 4, or `flask init-db`.
 You are on the old schema. Run `database/migrate_existing.sql`.
 
 **`Could not prepare the InsightFace model 'buffalo_l'`**
-The first run downloads ~300 MB into `~/.insightface`. Check internet access
-and any proxy. Password sign-in works meanwhile; face endpoints return 503.
+The model pack is missing. Fetch it once — `python verify/download_model.py
+buffalo_l`, or `buffalo_sc` for a 16 MB pack — and it lands in
+`insightface_model/models/`, where the app finds it without any download at
+sign-in time. The error message names the exact folder it looked in. Password
+sign-in works meanwhile; face endpoints return 503.
 
 **`ModuleNotFoundError: No module named 'insightface'`**
 The venv is not activated, or `pip install -r requirements.txt` did not finish.
 `venv\Scripts\activate`, then reinstall.
 
 **`ERROR: Failed building wheel for insightface`**
-Expected on Windows without a C++ compiler — insightface ships no Windows
-wheel. **The core install is a separate file precisely so this cannot break
-everything else**: run `pip install -r requirements.txt` and the app starts
-with password sign-in. Then add face recognition by one of the three routes in
-section 2.1.
+You are installing `insightface==0.7.3`, which is source-only. Use
+`insightface>=1.0.1` — it ships a pure-Python wheel and needs no compiler.
+`requirements-face.txt` already pins that floor; if you pinned 0.7.3 yourself,
+change it. The core install is a separate file precisely so this cannot break
+everything else: `pip install -r requirements.txt` and the app starts with
+password sign-in regardless. Section 2.1 has the detail.
 
 **`ModuleNotFoundError: No module named 'click'` (or `flask`, or `dotenv`)**
 The install aborted before it finished, so the venv is empty or partial. Almost
@@ -1477,8 +1547,9 @@ The CSP forbids them. Put styles in `static/css/`, and give any `<script>` tag
 - **Challenge state is per-process.** Multi-worker needs sticky sessions or a
   shared store.
 - **Linear search.** Fine to five figures of samples; use pgvector beyond that.
-- **CPU inference is ~0.3–1.5 s per frame** depending on the machine, which is
-  why the frame loop paces itself at ~750 ms.
+- **CPU inference is ~0.3–1.5 s per frame** with `buffalo_l`, which is why the
+  frame loop paces itself at ~750 ms. `buffalo_sc` is several times faster and
+  is the better choice on a modest laptop.
 - **No password reset by email**, deliberately (section 13.1).
 - **No account lockout**, only rate limiting — lockout is a denial-of-service
   vector against a named user.

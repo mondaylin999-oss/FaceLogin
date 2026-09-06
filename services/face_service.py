@@ -30,6 +30,7 @@ import os
 import re
 import threading
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Sequence
 
 import numpy as np
@@ -123,9 +124,11 @@ class FaceService:
                 # InsightFace reads this to decide where the model pack lives.
                 os.environ["INSIGHTFACE_HOME"] = str(home)
 
+            root = self._resolve_model_root()
+
             logger.info(
-                "Loading InsightFace model %s (det_size=%d, providers=%s)",
-                model, det_size, ",".join(providers),
+                "Loading InsightFace model %s (det_size=%d, providers=%s, root=%s)",
+                model, det_size, ",".join(providers), root or "<default>",
             )
             try:
                 # Imported here, not at module import time -- see module docstring.
@@ -138,17 +141,48 @@ class FaceService:
                 ) from exc
 
             try:
-                analysis = FaceAnalysis(name=model, providers=providers)
+                kwargs = {"name": model, "providers": providers}
+                if root:
+                    # `root` makes InsightFace look in <root>/models/<name>/
+                    # instead of ~/.insightface, so a model pack shipped with
+                    # the project is used and nothing is downloaded.
+                    kwargs["root"] = root
+                analysis = FaceAnalysis(**kwargs)
                 analysis.prepare(ctx_id=0, det_size=(det_size, det_size))
             except Exception as exc:  # pragma: no cover - environment dependent
                 raise RuntimeError(
                     f"Could not prepare the InsightFace model {model!r}. "
-                    "The first run downloads about 300 MB into ~/.insightface; "
-                    "check the machine's internet access, then retry."
+                    f"Looked in {root or '~/.insightface'}/models/{model}/. "
+                    "Either let it download (buffalo_l is 326 MB, buffalo_sc is 16 MB), "
+                    "or fetch it once with:  python verify/download_model.py "
+                    f"{model}"
                 ) from exc
 
             self._analysis = analysis
             logger.info("InsightFace model %s ready.", model)
+
+    def _resolve_model_root(self) -> str:
+        """Where InsightFace should look for the model pack.
+
+        Priority:
+          1. ``INSIGHTFACE_ROOT`` from the environment, if set.
+          2. The project-local ``insightface_model/`` folder, if it exists and
+             actually contains a ``models/`` directory. Shipping the pack this
+             way means no download on first run and no internet requirement.
+          3. Empty string -- InsightFace uses its own default (~/.insightface)
+             and downloads the pack if it is missing.
+        """
+        configured = str(self._cfg("INSIGHTFACE_ROOT") or "").strip()
+        if configured:
+            return configured
+
+        base = self._cfg("BASE_DIR")
+        if base is None:
+            return ""
+        local = Path(base) / "insightface_model"
+        if (local / "models").is_dir():
+            return str(local)
+        return ""
 
     # ------------------------------------------------------------------ #
     # Frame decoding                                                     #
@@ -349,6 +383,7 @@ class FaceService:
         ratio = self._keypoint_yaw_ratio(face)
         sign = 1.0 if ratio >= 0 else -1.0
 
+        scale = float(self._cfg("LIVENESS_KPS_YAW_SCALE", 75.0))
         pose = getattr(face, "pose", None)
         pitch = 0.0
         if pose is not None:
@@ -357,11 +392,13 @@ class FaceService:
                 pitch = float(pose_array[0])
                 magnitude = float(abs(pose_array[1]))
             else:  # pragma: no cover - malformed pose
-                magnitude = abs(ratio) * 75.0
+                magnitude = abs(ratio) * scale
         else:
-            # No 3D landmarks in this pack: map the keypoint ratio onto a
-            # degree-like scale so one configuration value works either way.
-            magnitude = abs(ratio) * 75.0
+            # buffalo_sc has no landmark model, so InsightFace sets no pose at
+            # all. Map the keypoint ratio onto a degree-like scale so one
+            # configuration value works with either pack. The mapping is
+            # approximate -- see LIVENESS_KPS_YAW_SCALE in config.py.
+            magnitude = abs(ratio) * scale
 
         yaw = sign * magnitude
         if bool(self._cfg("LIVENESS_INVERT_YAW", False)):

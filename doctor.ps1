@@ -97,8 +97,8 @@ if ($code -ne 0) {
 
 # ---------------------------------------------------------------------------
 Section "4. Face recognition dependencies (optional)"
-Log "insightface has no Windows wheel on PyPI, so pip must compile it."
-Log "If this step fails, the app STILL RUNS -- with password sign-in only."
+Log "insightface >= 1.0.1 is a pure-Python wheel -- no compiler needed."
+Log "If this step fails anyway, the app STILL RUNS -- password sign-in only."
 Log ""
 $faceCode = Run "install requirements-face.txt" "$python -m pip install -r requirements-face.txt"
 if ($faceCode -ne 0) {
@@ -109,19 +109,32 @@ if ($faceCode -ne 0) {
     Log "  password sign-in will work. Face sign-in will report that it is"
     Log "  unavailable."
     Log ""
-    Log "  The usual cause is a missing C++ compiler. Three ways to fix it:"
-    Log ""
-    Log "   1. Install Microsoft C++ Build Tools (official, ~2-7 GB):"
-    Log "        https://visualstudio.microsoft.com/visual-cpp-build-tools/"
-    Log "      Tick 'Desktop development with C++', install, REBOOT, then:"
+    Log "  If the error is 'Failed building wheel for insightface', something"
+    Log "  is forcing the old 0.7.3 release, which is source-only. Check that"
+    Log "  requirements-face.txt still says insightface>=1.0.1, then retry:"
     Log "        venv\Scripts\activate"
-    Log "        pip install -r requirements-face.txt"
+    Log "        pip install \"insightface>=1.0.1\" onnxruntime"
     Log ""
-    Log "   2. Use conda:  conda install -c conda-forge insightface"
-    Log ""
-    Log "   3. Use a community-built wheel matching your Python version."
-    Log "      See README1.md, 'Installing the face stack on Windows'."
+    Log "  Other options: conda install -c conda-forge insightface, or see"
+    Log "  README1.md section 2.1."
     Log "  ----------------------------------------------------------------"
+}
+
+# --- model pack -----------------------------------------------------------
+if ($faceCode -eq 0) {
+    Log ""
+    Log "--- model pack"
+    $packs = Get-ChildItem -Path (Join-Path $PSScriptRoot "insightface_model\models") `
+             -Directory -ErrorAction SilentlyContinue
+    if ($packs) {
+        foreach ($pack in $packs) { Log "    found: $($pack.Name)" }
+    } else {
+        Log "    No model pack in insightface_model\models\."
+        Log "    InsightFace would download one (326 MB) during the first face"
+        Log "    sign-in. Fetch it now instead:"
+        Log "        python verify\download_model.py buffalo_sc    (16 MB)"
+        Log "        python verify\download_model.py buffalo_l     (326 MB)"
+    }
 }
 Run "package versions" "$python -m pip list" | Out-Null
 

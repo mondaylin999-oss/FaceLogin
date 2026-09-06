@@ -210,37 +210,68 @@ def check_database() -> None:
 
 def check_face_model() -> None:
     section("5. Face recognition model")
+
+    packs_dir = PROJECT_ROOT / "insightface_model" / "models"
+    packs = sorted(p.name for p in packs_dir.glob("*") if p.is_dir() and any(p.glob("*.onnx")))
+    if packs:
+        record(PASS, "Model pack(s) in the project: " + ", ".join(packs),
+               f"Loaded from {packs_dir} -- nothing is downloaded at sign-in time.")
+    else:
+        record(WARN, "No model pack in insightface_model/models/",
+               "InsightFace will download one (buffalo_l is 326 MB) during the first\n"
+               "face sign-in. Fetch it now instead:\n"
+               "  python verify/download_model.py buffalo_sc     (16 MB)\n"
+               "  python verify/download_model.py buffalo_l      (326 MB)")
+
     try:
-        importlib.import_module("insightface")
+        insightface = importlib.import_module("insightface")
     except Exception:
-        record(WARN, "InsightFace is not installed -- skipping the model check")
+        record(WARN, "InsightFace is not installed -- skipping the model check",
+               "Fix:  pip install -r requirements-face.txt")
         return
 
+    version = getattr(insightface, "__version__", "unknown")
+    try:
+        major = int(str(version).split(".")[0])
+    except (TypeError, ValueError):
+        major = -1
+    if major >= 1:
+        record(PASS, f"insightface {version} (pure-Python wheel, no compiler needed)")
+    elif major == 0:
+        record(WARN, f"insightface {version} is the old source-only release",
+               "It needs a C++ compiler to install. Upgrade instead:\n"
+               '  pip install --upgrade "insightface>=1.0.1"')
+
+    # Built without create_app() on purpose: a broken database must not hide
+    # the answer to "is the face pipeline working?".
     try:
         import numpy as np
 
-        from app import create_app
-        from services.face_service import get_face_service
+        from config import get_config
+        from services.face_service import FaceService
 
-        app = create_app()
-        with app.app_context():
-            service = get_face_service(app.config)
-            service.load()
-            record(PASS, f"InsightFace model {app.config['INSIGHTFACE_MODEL']!r} loaded")
+        config_class = get_config(os.environ.get("FLASK_ENV", "development"))
+        settings = {
+            key: getattr(config_class, key)
+            for key in dir(config_class)
+            if key.isupper()
+        }
+        service = FaceService(settings)
+        service.load()
+        record(PASS, f"InsightFace model {settings['INSIGHTFACE_MODEL']!r} loaded")
 
-            # A blank frame: no face is expected, and that is the correct answer.
-            blank = np.zeros((480, 640, 3), dtype=np.uint8)
-            faces = service.detect(blank)
-            if faces:
-                record(WARN, "The detector found a face in a blank image",
-                             "That is unusual; consider raising FACE_DET_SCORE_MIN.")
-            else:
-                record(PASS, "The detector runs and correctly finds nothing in a blank frame")
+        # A blank frame: no face is expected, and that is the correct answer.
+        blank = np.zeros((480, 640, 3), dtype=np.uint8)
+        if service.detect(blank):
+            record(WARN, "The detector found a face in a blank image",
+                         "That is unusual; consider raising FACE_DET_SCORE_MIN.")
+        else:
+            record(PASS, "The detector runs and correctly finds nothing in a blank frame")
     except Exception as exc:
         record(WARN, "The face model could not be prepared",
                f"{type(exc).__name__}: {str(exc).splitlines()[0]}\n"
-               "The first run downloads ~300 MB into ~/.insightface -- check the\n"
-               "machine's internet access. Password sign-in works meanwhile.")
+               "Fetch the pack once:  python verify/download_model.py buffalo_sc\n"
+               "Password sign-in keeps working meanwhile; face endpoints return 503.")
 
 
 def check_folders() -> None:

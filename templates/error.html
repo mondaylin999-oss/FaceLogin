@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title or 'Something went wrong' }} · FaceLogin{% endblock %}
+
+{% block content %}
+<div class="card error-card">
+    <p class="error-code num">
+        {{ status or 500 }}
+    </p>
+    <h1 class="mt-0">{{ title or 'Something went wrong' }}</h1>
+    <p>{{ message or 'An unexpected error occurred. The details have been logged.' }}</p>
+    {% if hint %}
+        <p class="text-small text-muted">{{ hint }}</p>
+    {% endif %}
+
+    <div class="btn-row btn-row-center">
+        {% if current_user.is_authenticated %}
+            <a class="btn btn-primary" href="{{ url_for('dashboard.dashboard') }}">Back to dashboard</a>
+        {% else %}
+            <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Back to sign in</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

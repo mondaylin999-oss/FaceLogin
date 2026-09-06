@@ -1,0 +1,161 @@
+"""
+Registration, password sign-in and sign-out.
+
+Face sign-in lives in :mod:`routes.face`; this module owns everything that can
+be done with a username and a password alone.
+"""
+
+from __future__ import annotations
+
+import logging
+
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+from flask_login import current_user, login_required, login_user, logout_user
+
+from extensions import limiter
+from models.login_log import LoginMethod
+from services import auth_service, login_service
+from utils.security import is_safe_redirect_target
+
+logger = logging.getLogger(__name__)
+
+bp = Blueprint("auth", __name__)
+
+
+def _login_limit() -> str:
+    return current_app.config["RATELIMIT_LOGIN"]
+
+
+def _register_limit() -> str:
+    return current_app.config["RATELIMIT_REGISTER"]
+
+
+def _after_login_target() -> str:
+    """Where to send a user once they are signed in."""
+    target = request.args.get("next") or request.form.get("next")
+    if target and is_safe_redirect_target(target):
+        return target
+    return url_for("dashboard.dashboard")
+
+
+# ---------------------------------------------------------------------- #
+# Registration                                                           #
+# ---------------------------------------------------------------------- #
+@bp.route("/register", methods=["GET", "POST"])
+@limiter.limit(_register_limit, methods=["POST"])
+def register():
+    """Create an account, then send the user straight to face enrolment."""
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+
+    if request.method == "GET":
+        return render_template("register.html")
+
+    username = request.form.get("username", "")
+    password = request.form.get("password", "")
+    confirmation = request.form.get("confirm_password", "")
+
+    result = auth_service.register_user(username, password, confirmation)
+    if not result.ok:
+        flash(result.message, "error")
+        # The username is echoed back so the form is not cleared; the password
+        # deliberately is not.
+        return render_template("register.html", username=username), 400
+
+    assert result.user is not None
+    login_user(result.user, remember=False)
+    session.permanent = True
+    login_service.record_login(result.user, LoginMethod.PASSWORD, detail="registration")
+
+    flash("Welcome to FaceLogin. Let's set up face sign-in.", "success")
+    return redirect(url_for("face.face_register"))
+
+
+# ---------------------------------------------------------------------- #
+# Sign in                                                                #
+# ---------------------------------------------------------------------- #
+@bp.route("/login", methods=["GET", "POST"])
+@limiter.limit(_login_limit, methods=["POST"])
+def login():
+    """The landing page: choose face sign-in, or type a password."""
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+
+    if request.method == "GET":
+        return render_template("login.html", next=request.args.get("next", ""))
+
+    return _handle_password_login("login.html")
+
+
+@bp.route("/password-login", methods=["GET", "POST"])
+@limiter.limit(_login_limit, methods=["POST"])
+def password_fallback():
+    """Shown after face recognition fails. Same checks, different wording."""
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+
+    if request.method == "GET":
+        return render_template(
+            "password_fallback.html",
+            next=request.args.get("next", ""),
+            reason=request.args.get("reason", ""),
+        )
+
+    return _handle_password_login("password_fallback.html")
+
+
+def _handle_password_login(template: str):
+    """Shared POST handling for both password forms."""
+    username = request.form.get("username", "")
+    password = request.form.get("password", "")
+
+    result = auth_service.authenticate_password(username, password)
+    if not result.ok:
+        # The attempt is recorded against the account when we can identify it,
+        # so a user can see failed attempts in their own history.
+        known = auth_service.find_by_username(username)
+        login_service.record_login(
+            known, LoginMethod.PASSWORD, success=False, detail=result.code or "failed"
+        )
+        flash(result.message, "error")
+        return render_template(template, username=username, next=request.form.get("next", "")), 401
+
+    assert result.user is not None
+    login_user(result.user, remember=False)
+    session.permanent = True
+    login_service.record_login(result.user, LoginMethod.PASSWORD)
+
+    flash(f"Welcome back, {result.user.username}.", "success")
+    return redirect(_after_login_target())
+
+
+# ---------------------------------------------------------------------- #
+# Sign out                                                               #
+# ---------------------------------------------------------------------- #
+@bp.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    """End the session. POST only, so a stray link cannot sign anyone out."""
+    user_id = current_user.get_id()
+    logout_user()
+    session.clear()
+    logger.info("Signed out user_id=%s", user_id)
+    flash("You have been signed out.", "success")
+    return redirect(url_for("auth.login"))
+
+
+@bp.route("/logout", methods=["GET"])
+def logout_get():
+    """A GET on /logout is not an action -- send the user somewhere sensible."""
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+    return redirect(url_for("auth.login"))

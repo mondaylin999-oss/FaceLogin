@@ -1,0 +1,126 @@
+-- ===========================================================================
+--  FaceLogin -- PostgreSQL schema (fresh install)
+--
+--  Use this when you are starting from an EMPTY database. If you already have
+--  the older face_login database with users / face_data / login_logs, run
+--  database/migrate_existing.sql instead -- it upgrades in place and keeps
+--  every row.
+--
+--  How to run it in pgAdmin 4
+--  --------------------------
+--   1. Right-click "Databases" -> Create -> Database...  name: face_login
+--   2. Select the new database, then Tools -> Query Tool
+--   3. File -> Open, choose this file, then press F5.
+--
+--  Or from the command line (psql):
+--      psql -U postgres -c "CREATE DATABASE face_login;"
+--      psql -U postgres -d face_login -f database/schema.sql
+--
+--  Everything below is idempotent: running it twice is harmless.
+-- ===========================================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 1. users -- one row per account
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id            SERIAL       PRIMARY KEY,
+    username      VARCHAR(64)  NOT NULL UNIQUE,
+    -- A Werkzeug PBKDF2-SHA256 hash. NEVER a plaintext password.
+    password_hash VARCHAR(255) NOT NULL,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    is_active     BOOLEAN      NOT NULL DEFAULT TRUE
+);
+
+COMMENT ON TABLE  users               IS 'FaceLogin accounts.';
+COMMENT ON COLUMN users.password_hash IS 'PBKDF2-SHA256 hash produced by Werkzeug. Never a plaintext password.';
+COMMENT ON COLUMN users.is_active     IS 'FALSE disables sign-in by face and by password, without deleting history.';
+
+-- Lookups are by username on every single sign-in.
+CREATE INDEX IF NOT EXISTS ix_users_username ON users (username);
+-- ...and "Alice" must not be able to register alongside "alice".
+CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username_lower ON users (LOWER(username));
+
+
+-- ---------------------------------------------------------------------------
+-- 2. face_data -- one row per enrolled face sample
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS face_data (
+    id            SERIAL      PRIMARY KEY,
+    user_id       INTEGER     NOT NULL,
+    -- A JSON array of 512 float32 values, L2-normalised.
+    -- TEXT keeps the application portable and matches the column that already
+    -- exists in older FaceLogin databases. See README1.md, "Scaling the face
+    -- search", for the pgvector upgrade path.
+    face_encoding TEXT        NOT NULL,
+    embedding_dim INTEGER     NOT NULL DEFAULT 512,
+    model_name    VARCHAR(64) NOT NULL DEFAULT 'buffalo_l',
+    det_score     DOUBLE PRECISION,
+    sample_index  INTEGER     NOT NULL DEFAULT 0,
+    -- FALSE = staged during an enrolment that has not been saved yet.
+    is_active     BOOLEAN     NOT NULL DEFAULT TRUE,
+    -- Only used when STORE_FACE_IMAGES=true; a random filename under
+    -- uploads/faces/, which is outside static/ and never served.
+    image_path    VARCHAR(255),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    CONSTRAINT fk_face_data_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+COMMENT ON TABLE  face_data               IS 'Biometric face embeddings. Sensitive personal data.';
+COMMENT ON COLUMN face_data.face_encoding IS 'JSON array of 512 float32 values, L2-normalised. Read with json.loads, never eval.';
+COMMENT ON COLUMN face_data.is_active     IS 'FALSE while an enrolment run is still in progress.';
+
+CREATE INDEX IF NOT EXISTS ix_face_data_user_id     ON face_data (user_id);
+CREATE INDEX IF NOT EXISTS ix_face_data_user_active ON face_data (user_id, is_active);
+-- The face index reloads itself when this aggregate changes.
+CREATE INDEX IF NOT EXISTS ix_face_data_updated_at  ON face_data (updated_at);
+
+
+-- ---------------------------------------------------------------------------
+-- 3. login_logs -- the audit trail
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS login_logs (
+    id           SERIAL      PRIMARY KEY,
+    -- NULL for a failed attempt that could not be attributed to an account.
+    user_id      INTEGER,
+    login_time   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    login_method VARCHAR(20) NOT NULL,
+    success      BOOLEAN     NOT NULL DEFAULT TRUE,
+    ip_address   VARCHAR(64),
+    user_agent   VARCHAR(255),
+    detail       VARCHAR(120),
+
+    CONSTRAINT fk_login_logs_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT ck_login_logs_method
+        CHECK (login_method IN ('face', 'password'))
+);
+
+COMMENT ON TABLE  login_logs        IS 'One row per authentication attempt. Contains no credentials and no biometric data.';
+COMMENT ON COLUMN login_logs.detail IS 'Short non-sensitive failure reason, e.g. no_match. Never a password.';
+
+CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
+CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
+CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
+
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Verification -- the output should list 3 tables and 10 indexes.
+-- ---------------------------------------------------------------------------
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'public'
+  AND table_name IN ('users', 'face_data', 'login_logs')
+ORDER BY table_name;
+
+SELECT tablename, indexname
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('users', 'face_data', 'login_logs')
+ORDER BY tablename, indexname;

@@ -1,0 +1,12 @@
+"""SQLAlchemy models for FaceLogin.
+
+Importing this package registers every model with the shared ``db`` metadata,
+which is what makes ``db.create_all()`` and Alembic autogeneration see them.
+"""
+
+from extensions import db
+from models.face_data import FaceData
+from models.login_log import LoginLog, LoginMethod
+from models.user import User
+
+__all__ = ["db", "User", "FaceData", "LoginLog", "LoginMethod"]

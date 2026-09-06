@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Privacy &amp; your biometric data · FaceLogin{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Privacy &amp; your biometric data</h1>
+    <p>Plain answers to what FaceLogin collects, why, and how to get rid of it.</p>
+</div>
+
+<div class="card">
+    <h2>What is stored</h2>
+    <dl class="dl">
+        <dt>Your username</dt>
+        <dd>Exactly what you typed. It identifies your account.</dd>
+
+        <dt>Your password</dt>
+        <dd>
+            Never stored. What is stored is a one-way PBKDF2-SHA256 hash with 600,000
+            iterations and a random salt. Nobody — including whoever runs this server —
+            can read your password back out of it.
+        </dd>
+
+        <dt>Your face</dt>
+        <dd>
+            Stored as a <strong>face embedding</strong>: a list of {{ 512 }} numbers produced by
+            the {{ model }} recognition model. The numbers describe the geometry of your face
+            in a way a computer can compare. They are not a photograph and cannot be turned
+            back into one.
+            {% if store_images %}
+                <br><br>
+                <span class="badge badge-warn">This installation also keeps face crops</span>
+                The administrator has enabled audit images. Cropped photos of your face are
+                kept outside any public folder, under random file names, and are deleted
+                automatically after {{ retention_days }} days.
+            {% else %}
+                <br><br>
+                The camera frames themselves are processed in memory and discarded
+                immediately. No photograph of you is written to disk.
+            {% endif %}
+        </dd>
+
+        <dt>Your sign-ins</dt>
+        <dd>
+            For each attempt: the time, whether it used your face or your password, whether
+            it succeeded, the IP address the request came from, and your browser's
+            user-agent string. This is what makes the “Login history” page useful when you
+            need to check whether somebody else has been trying to get in.
+        </dd>
+    </dl>
+</div>
+
+<div class="card">
+    <h2>Why it is stored</h2>
+    <p>
+        The embedding exists for one purpose: to compare a live camera frame against the
+        people who have enrolled, so the system can tell who you are. It is not shared,
+        not sold, not sent to any third party, and not used to train anything. All the
+        processing happens on the server this application runs on.
+    </p>
+    <p>
+        The sign-in history exists so <em>you</em> can audit your own account. Nobody else
+        can see it — there is no page, API or export in this application that shows one
+        user another user's history.
+    </p>
+</div>
+
+<div class="card">
+    <h2>What never leaves the server</h2>
+    <ul>
+        <li>Your face embedding, and anybody else's.</li>
+        <li>Your password hash.</li>
+        <li>Any face image, if the administrator has enabled image storage.</li>
+    </ul>
+    <p class="mb-0">
+        When you sign in with your face, the browser receives one of two answers:
+        “recognised, here is where to go next”, or “not recognised”. Nothing more.
+    </p>
+</div>
+
+<div class="card">
+    <h2>Deleting your face data</h2>
+    <p>
+        Sign in, open your <a href="{{ url_for('dashboard.profile') }}">profile</a>, and select
+        <strong>Delete my face data</strong>. You will be asked for your password. Every
+        embedding on your account{% if store_images %}, and every stored crop,{% endif %}
+        is deleted immediately and permanently. Your account keeps working — you sign in
+        with your password from then on, and you can enrol a new face whenever you like.
+    </p>
+    <p class="mb-0">
+        Deleting the whole account deletes the face data with it: the foreign keys are
+        declared <code>ON DELETE CASCADE</code>, so no orphaned biometric row can survive.
+    </p>
+</div>
+
+<div class="card">
+    <h2>What this system is not</h2>
+    <p>
+        FaceLogin implements a <strong>basic</strong> liveness check: it asks you to turn your
+        head, and verifies that the head actually turned. That defeats a printed photograph
+        and a still image held up on a phone.
+    </p>
+    <p class="mb-0">
+        It does <strong>not</strong> defeat a prepared video, a silicone mask, or a deepfake.
+        This application is not suitable as a high-security biometric authentication system
+        without a dedicated presentation-attack-detection model. Face recognition here is a
+        convenience layer on top of a password, and the password always remains available.
+    </p>
+</div>
+{% endblock %}

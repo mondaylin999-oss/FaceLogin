@@ -1,0 +1,118 @@
+"""
+The signed-in area: dashboard, login history and profile.
+
+Every query in this module is keyed by ``current_user.id``.  There is no route
+here that takes a user id from the URL, so one account can never read another
+account's history (requirement 20).
+"""
+
+from __future__ import annotations
+
+import logging
+
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
+from flask_login import current_user, login_required
+
+from services import auth_service, login_service
+
+logger = logging.getLogger(__name__)
+
+bp = Blueprint("dashboard", __name__)
+
+
+@bp.route("/")
+def index():
+    """Send visitors to the right place depending on their session."""
+    if current_user.is_authenticated:
+        return redirect(url_for("dashboard.dashboard"))
+    return redirect(url_for("auth.login"))
+
+
+@bp.route("/dashboard")
+@login_required
+def dashboard():
+    """Overview cards plus the five most recent sign-ins."""
+    stats = login_service.login_statistics(current_user)
+    recent = login_service.recent_logins(current_user, limit=5)
+    previous = login_service.last_login_before_current(current_user)
+    current_entry = recent[0] if recent else None
+
+    return render_template(
+        "dashboard.html",
+        stats=stats,
+        recent_logins=recent,
+        last_login=previous,
+        current_method=current_entry.login_method if current_entry else None,
+        face_registered=current_user.has_face,
+        face_samples=current_user.active_face_count,
+    )
+
+
+@bp.route("/login-history")
+@login_required
+def login_history():
+    """A paginated table of the signed-in user's own history."""
+    try:
+        page = int(request.args.get("page", 1))
+    except (TypeError, ValueError):
+        page = 1
+
+    pagination = login_service.history_page(
+        current_user, page=page, per_page=int(current_app.config["LOGIN_HISTORY_PAGE_SIZE"])
+    )
+    return render_template(
+        "login_history.html",
+        pagination=pagination,
+        entries=pagination.items,
+        stats=login_service.login_statistics(current_user),
+    )
+
+
+@bp.route("/profile")
+@login_required
+def profile():
+    """Account details, face-profile status and the privacy controls."""
+    return render_template(
+        "profile.html",
+        face_registered=current_user.has_face,
+        face_samples=current_user.active_face_count,
+        stats=login_service.login_statistics(current_user),
+        face_details=[
+            face.to_safe_dict()
+            for face in sorted(current_user.faces, key=lambda f: f.sample_index)
+            if face.is_active
+        ],
+    )
+
+
+@bp.route("/profile/password", methods=["POST"])
+@login_required
+def change_password():
+    """Change the account password after re-verifying the current one."""
+    result = auth_service.change_password(
+        current_user,
+        request.form.get("current_password", ""),
+        request.form.get("new_password", ""),
+        request.form.get("confirm_password", ""),
+    )
+    flash(result.message, "success" if result.ok else "error")
+    return redirect(url_for("dashboard.profile"))
+
+
+@bp.route("/privacy")
+def privacy():
+    """What is stored, why, and how to delete it. Readable without an account."""
+    return render_template(
+        "privacy.html",
+        store_images=bool(current_app.config["STORE_FACE_IMAGES"]),
+        retention_days=int(current_app.config["FACE_IMAGE_RETENTION_DAYS"]),
+        model=current_app.config["INSIGHTFACE_MODEL"],
+    )

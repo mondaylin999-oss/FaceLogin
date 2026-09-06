@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Profile · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Profile</h1>
+    <p>Your account details, your face profile and your privacy controls.</p>
+</div>
+
+<div class="grid grid-2">
+    <!-- ---------------------------------------------------------------- -->
+    <div class="card">
+        <div class="card-head"><h2>Account</h2></div>
+        <dl class="dl">
+            <dt>Username</dt>
+            <dd>{{ current_user.username }}</dd>
+
+            <dt>Account created</dt>
+            <dd><time data-iso="{{ current_user.created_at.isoformat() }}">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time></dd>
+
+            <dt>Status</dt>
+            <dd>
+                {% if current_user.is_active %}
+                    <span class="badge badge-ok">Active</span>
+                {% else %}
+                    <span class="badge badge-err">Disabled</span>
+                {% endif %}
+            </dd>
+
+            <dt>Total sign-ins</dt>
+            <dd class="num">{{ stats.total }}</dd>
+
+            <dt>Face sign-in</dt>
+            <dd>
+                {% if face_registered %}
+                    <span class="badge badge-ok">Registered</span>
+                    <span class="text-small text-muted">{{ face_samples }} samples</span>
+                {% else %}
+                    <span class="badge badge-warn">Not registered</span>
+                {% endif %}
+            </dd>
+        </dl>
+    </div>
+
+    <!-- ---------------------------------------------------------------- -->
+    <div class="card" id="face-profile"
+         data-delete-url="{{ url_for('face.api_delete_face') }}"
+         data-reregister-url="{{ url_for('face.api_reregister') }}">
+        <div class="card-head"><h2>Face profile</h2></div>
+
+        {% if face_registered %}
+            <p>
+                Your face is enrolled as {{ face_samples }} mathematical samples. They are
+                stored on the server only, are never shown on any page, and cannot be turned
+                back into a photograph.
+            </p>
+
+            <div class="table-wrap mb-4">
+                <table>
+                    <caption class="visually-hidden">Your enrolled face samples</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Enrolled</th>
+                            <th scope="col">Model</th>
+                            <th scope="col">Quality</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for sample in face_details %}
+                        <tr>
+                            <td class="num">{{ loop.index }}</td>
+                            <td class="num">
+                                <time data-iso="{{ sample.created_at }}">{{ sample.created_at }}</time>
+                            </td>
+                            <td class="text-muted">{{ sample.model }} · {{ sample.dimensions }}-d</td>
+                            <td class="num">{{ '%.0f%%' % (sample.quality * 100) if sample.quality else '—' }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>
+                You have not registered a face yet, so you can only sign in with your password.
+                Registering takes about a minute.
+            </p>
+        {% endif %}
+
+        <div class="btn-row">
+            <a class="btn btn-primary" href="{{ url_for('face.face_register') }}">
+                {% if face_registered %}Re-register my face{% else %}Register my face{% endif %}
+            </a>
+            {% if face_registered %}
+                <button type="button" class="btn btn-danger" id="btn-delete-face">
+                    Delete my face data
+                </button>
+            {% endif %}
+        </div>
+
+        <p class="status-line mt-4" id="face-status" role="status" aria-live="polite"
+           {% if not face_registered %}hidden{% endif %}>
+            Your face data is stored securely and can be deleted at any time.
+        </p>
+
+        {% if face_registered %}
+            <form id="delete-face-form" class="mt-4" hidden>
+                <fieldset>
+                    <legend class="stat-label mb-4">Confirm deletion</legend>
+                    <p class="text-small">
+                        This permanently deletes every face sample on your account. It cannot be
+                        undone. You will still be able to sign in with your password.
+                    </p>
+                    <div class="field">
+                        <label for="delete-password">Your password</label>
+                        <input type="password" id="delete-password" autocomplete="current-password"
+                               maxlength="128" required>
+                    </div>
+                    <div class="btn-row">
+                        <button type="submit" class="btn btn-danger">Yes, delete my face data</button>
+                        <button type="button" class="btn btn-ghost" id="btn-delete-cancel">Cancel</button>
+                    </div>
+                </fieldset>
+            </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- -------------------------------------------------------------------- -->
+<div class="card mt-4">
+    <div class="card-head"><h2>Change password</h2></div>
+    <form method="post" action="{{ url_for('dashboard.change_password') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="grid grid-3">
+            <div class="field">
+                <label for="current_password">Current password</label>
+                <input type="password" id="current_password" name="current_password"
+                       autocomplete="current-password" required maxlength="128">
+            </div>
+            <div class="field">
+                <label for="new_password">New password</label>
+                <input type="password" id="new_password" name="new_password"
+                       autocomplete="new-password" required minlength="8" maxlength="128"
+                       aria-describedby="new-password-hint">
+                <p class="hint" id="new-password-hint">At least 8 characters, letters plus a number or symbol.</p>
+            </div>
+            <div class="field">
+                <label for="confirm_password">Confirm new password</label>
+                <input type="password" id="confirm_password" name="confirm_password"
+                       autocomplete="new-password" required minlength="8" maxlength="128">
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Change password</button>
+    </form>
+</div>
+
+<div class="card mt-4">
+    <div class="card-head"><h2>Your data</h2></div>
+    <p>
+        FaceLogin stores your username, a one-way hash of your password, your face
+        embeddings, and a record of each sign-in (time, method, IP address and browser).
+        It does not store your password, and it does not store photographs of you
+        {%- if config.STORE_FACE_IMAGES %} unless the administrator has enabled audit
+        images, which is the case on this installation{%- endif %}.
+        <a href="{{ url_for('dashboard.privacy') }}">Read the full privacy note</a>.
+    </p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/profile.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endblock %}

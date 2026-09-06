@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Login history · FaceLogin{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Login history</h1>
+    <p>Every sign-in attempt on your account. Only you can see this page.</p>
+</div>
+
+<div class="grid grid-3 mb-4">
+    <div class="card"><div class="stat">
+        <span class="stat-label">Total sign-ins</span>
+        <span class="stat-value num">{{ stats.total }}</span>
+    </div></div>
+    <div class="card"><div class="stat">
+        <span class="stat-label">By face</span>
+        <span class="stat-value num">{{ stats.face }}</span>
+    </div></div>
+    <div class="card"><div class="stat">
+        <span class="stat-label">By password</span>
+        <span class="stat-value num">{{ stats.password }}</span>
+    </div></div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h2>All activity</h2>
+        {% if pagination.total %}
+            <span class="text-small text-muted">
+                {{ pagination.total }} record{{ '' if pagination.total == 1 else 's' }}
+            </span>
+        {% endif %}
+    </div>
+
+    {% if entries %}
+        <div class="table-wrap">
+            <table>
+                <caption class="visually-hidden">Your sign-in history, newest first</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Time</th>
+                        <th scope="col">Method</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">IP address</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for entry in entries %}
+                    <tr>
+                        <td class="num">{{ entry.login_time.strftime('%Y-%m-%d') }}</td>
+                        <td class="num">
+                            <time data-iso="{{ entry.login_time.isoformat() }}">{{ entry.login_time.strftime('%H:%M:%S') }} UTC</time>
+                        </td>
+                        <td>
+                            <span class="badge badge-{{ 'face' if entry.login_method == 'face' else 'password' }}">
+                                {{ 'Face' if entry.login_method == 'face' else 'Password' }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if entry.success %}
+                                <span class="badge badge-ok">Success</span>
+                            {% else %}
+                                <span class="badge badge-err">Failed</span>
+                            {% endif %}
+                        </td>
+                        <td class="num text-muted">{{ entry.ip_address or '—' }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if pagination.pages > 1 %}
+            <nav class="pagination" aria-label="Login history pages">
+                <a class="page {{ 'disabled' if not pagination.has_prev }}"
+                   href="{{ url_for('dashboard.login_history', page=pagination.prev_num) if pagination.has_prev else '#' }}"
+                   {% if not pagination.has_prev %}aria-disabled="true" tabindex="-1"{% endif %}>Previous</a>
+
+                {% for page_number in pagination.iter_pages(left_edge=1, left_current=1, right_current=2, right_edge=1) %}
+                    {% if page_number %}
+                        <a class="page {{ 'current' if page_number == pagination.page }}"
+                           href="{{ url_for('dashboard.login_history', page=page_number) }}"
+                           {% if page_number == pagination.page %}aria-current="page"{% endif %}>{{ page_number }}</a>
+                    {% else %}
+                        <span class="page disabled" aria-hidden="true">…</span>
+                    {% endif %}
+                {% endfor %}
+
+                <a class="page {{ 'disabled' if not pagination.has_next }}"
+                   href="{{ url_for('dashboard.login_history', page=pagination.next_num) if pagination.has_next else '#' }}"
+                   {% if not pagination.has_next %}aria-disabled="true" tabindex="-1"{% endif %}>Next</a>
+            </nav>
+        {% endif %}
+    {% else %}
+        <div class="empty">
+            <h3>No activity yet</h3>
+            <p>Sign-ins will be listed here as soon as they happen.</p>
+        </div>
+    {% endif %}
+</div>
+
+<p class="text-small text-muted mt-4">
+    Times are shown in your own timezone. The server stores them in UTC.
+</p>
+{% endblock %}

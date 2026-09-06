@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Sign in · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block body %}
+<div class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-head">
+            <div class="auth-logo" aria-hidden="true">◉</div>
+            <h1>Welcome back</h1>
+            <p>Sign in with your face, or use your password.</p>
+        </div>
+
+        {% include "_flashes.html" %}
+
+        <a class="btn btn-primary btn-lg btn-block"
+           href="{{ url_for('face.face_login', next=next) }}">
+            <span aria-hidden="true">◉</span> Sign in with face
+        </a>
+
+        <div class="or-split">or use your password</div>
+
+        <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next or '' }}">
+
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" autocomplete="username"
+                       value="{{ username or '' }}" required autocapitalize="none"
+                       spellcheck="false" maxlength="32">
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password"
+                       autocomplete="current-password" required maxlength="128">
+            </div>
+
+            <button type="submit" class="btn btn-secondary btn-block">Sign in with password</button>
+        </form>
+
+        <div class="auth-foot">
+            No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

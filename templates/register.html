@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Create your account · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block body %}
+<div class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-head">
+            <div class="auth-logo" aria-hidden="true">◉</div>
+            <h1>Create your account</h1>
+            <p>Step 1 of 2 — your username and password. Face setup comes next.</p>
+        </div>
+
+        {% include "_flashes.html" %}
+
+        <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="field">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" autocomplete="username"
+                       value="{{ username or '' }}" required autocapitalize="none"
+                       spellcheck="false" minlength="3" maxlength="32"
+                       aria-describedby="username-hint">
+                <p class="hint" id="username-hint">
+                    3–32 characters. Letters, numbers, dots, dashes and underscores.
+                </p>
+            </div>
+
+            <div class="field">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password"
+                       autocomplete="new-password" required minlength="8" maxlength="128"
+                       aria-describedby="password-hint">
+                <p class="hint" id="password-hint">
+                    At least 8 characters, mixing letters with a number or a symbol.
+                    You will need this if face sign-in ever fails.
+                </p>
+            </div>
+
+            <div class="field">
+                <label for="confirm_password">Confirm password</label>
+                <input type="password" id="confirm_password" name="confirm_password"
+                       autocomplete="new-password" required minlength="8" maxlength="128">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">
+                Create account and continue
+            </button>
+        </form>
+
+        <div class="privacy-note">
+            <strong>About your face data.</strong> On the next screen we take a few
+            camera snapshots and convert each one into a list of numbers. Only those
+            numbers are saved — the photos are discarded. You can delete your face
+            data at any time from your profile.
+            <a href="{{ url_for('dashboard.privacy') }}">Read the full privacy note</a>.
+        </div>
+
+        <div class="auth-foot">
+            Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

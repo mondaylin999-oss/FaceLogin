@@ -1,0 +1,16 @@
+{# Flashed messages. Included by base.html and by the auth pages. #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div class="flashes">
+            {% for category, message in messages %}
+                {% set tone = 'error' if category in ('error', 'danger') else ('warning' if category == 'warning' else ('success' if category == 'success' else 'info')) %}
+                <div class="alert alert-{{ tone }}" role="{{ 'alert' if tone in ('error', 'warning') else 'status' }}">
+                    <span aria-hidden="true">
+                        {%- if tone == 'success' %}✓{% elif tone == 'error' %}!{% elif tone == 'warning' %}▲{% else %}i{% endif -%}
+                    </span>
+                    <span>{{ message }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}

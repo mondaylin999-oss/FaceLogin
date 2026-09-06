@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}{% if is_reregistration %}Update your face profile{% else %}Register your face{% endif %} · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block body %}
+<div class="auth-wrap">
+    <div class="auth-card wide"
+         id="face-register"
+         data-target="{{ target_samples }}"
+         data-min="{{ min_samples }}"
+         data-start-url="{{ url_for('face.api_register_start') }}"
+         data-sample-url="{{ url_for('face.api_register_sample') }}"
+         data-complete-url="{{ url_for('face.api_register_complete') }}"
+         data-cancel-url="{{ url_for('face.api_register_cancel') }}"
+         data-exit-url="{{ url_for('dashboard.dashboard') }}">
+
+        <div class="auth-head">
+            <div class="auth-logo" aria-hidden="true">◉</div>
+            {% if is_reregistration %}
+                <h1>Update your face profile</h1>
+                <p>Your current face profile keeps working until you save the new one.</p>
+            {% else %}
+                <h1>Register your face</h1>
+                <p>Step 2 of 2 — take {{ target_samples }} quick snapshots so we can recognise you.</p>
+            {% endif %}
+        </div>
+
+        {% include "_flashes.html" %}
+
+        <div class="camera-stage" id="camera-stage" data-state="">
+            <video id="camera" playsinline muted
+                   aria-label="Live camera preview"></video>
+            <div class="camera-guide" aria-hidden="true"></div>
+            <div class="camera-overlay" id="camera-overlay">
+                <div>
+                    <h3>Camera is off</h3>
+                    <p id="camera-overlay-text">
+                        Select “Start camera” below. Your browser will ask for permission.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="samples" id="sample-dots" role="img" aria-label="0 samples captured"></div>
+
+        <p class="status-line" id="capture-status" role="status" aria-live="polite"></p>
+
+        <div class="btn-row mt-4">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-start">Start camera</button>
+            <button type="button" class="btn btn-primary btn-lg" id="btn-capture" hidden>Capture</button>
+            <button type="button" class="btn btn-secondary btn-lg" id="btn-finish" disabled>
+                Save my face profile
+            </button>
+            <button type="button" class="btn btn-ghost" id="btn-cancel" hidden>Cancel</button>
+        </div>
+
+        <div class="privacy-note">
+            <strong>What gets stored:</strong> each snapshot is turned into a list of
+            {{ 512 }} numbers that describes the geometry of your face. Only those numbers are
+            saved{% if config.STORE_FACE_IMAGES %}, together with a cropped photo for audit
+            purposes{% else %} — the photos themselves are discarded immediately{% endif %}.
+            The numbers cannot be turned back into a photograph, and they never leave the
+            server. You can delete them at any time from your
+            <a href="{{ url_for('dashboard.profile') }}">profile</a>.
+            <br><br>
+            <strong>For the best results:</strong> face a window or a lamp, remove sunglasses
+            or a hat, and change your angle slightly between captures.
+        </div>
+
+        {% if not is_reregistration %}
+            <div class="auth-foot">
+                In a hurry? <a href="{{ url_for('dashboard.dashboard') }}">Skip for now</a> —
+                you can always set this up later, and your password will still work.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/face_register.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endblock %}

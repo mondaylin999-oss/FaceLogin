@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Sign in with your face · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block body %}
+<div class="auth-wrap">
+    <div class="auth-card wide"
+         id="face-login"
+         data-challenge-url="{{ url_for('face.api_face_challenge') }}"
+         data-login-url="{{ url_for('face.api_face_login') }}"
+         data-fallback-url="{{ url_for('auth.password_fallback', reason='face') }}">
+
+        <div class="auth-head">
+            <div class="auth-logo" aria-hidden="true">◉</div>
+            <h1>Sign in with your face</h1>
+            <p>
+                {% if liveness_enabled %}
+                    Follow the on-screen prompts. We check that a real person is present.
+                {% else %}
+                    Look straight at the camera and hold still.
+                {% endif %}
+            </p>
+        </div>
+
+        {% include "_flashes.html" %}
+
+        <div class="camera-stage" id="camera-stage" data-state="">
+            <video id="camera" playsinline muted aria-label="Live camera preview"></video>
+            <div class="camera-guide" aria-hidden="true"></div>
+
+            <p class="camera-instruction" id="camera-instruction" hidden>Look at the camera.<span
+               class="sub" id="camera-subtext"></span></p>
+
+            <div class="camera-overlay" id="camera-overlay">
+                <div>
+                    <h3>Camera is off</h3>
+                    <p id="camera-overlay-text">
+                        Select “Start face scan”. Your browser will ask for camera permission.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="steps" id="steps"></div>
+
+        <p class="status-line" id="scan-status" role="status" aria-live="polite"></p>
+
+        <div class="btn-row mt-4">
+            <button type="button" class="btn btn-primary btn-lg btn-block" id="btn-scan">
+                Start face scan
+            </button>
+            <button type="button" class="btn btn-secondary btn-block" id="btn-stop" hidden>
+                Stop camera
+            </button>
+        </div>
+
+        <div id="fail-box" hidden>
+            <div class="alert alert-error mt-4" role="alert">
+                <span aria-hidden="true">!</span>
+                <span>
+                    <strong>Face not recognized.</strong>
+                    No account was created and nothing was changed.
+                </span>
+            </div>
+            <div class="btn-row">
+                <a class="btn btn-primary" href="{{ url_for('face.face_login') }}">
+                    Try face recognition again
+                </a>
+                <a class="btn btn-secondary" href="{{ url_for('auth.password_fallback', reason='face') }}">
+                    Sign in with password
+                </a>
+            </div>
+        </div>
+
+        <div class="or-split">or</div>
+
+        <a class="btn btn-secondary btn-block" href="{{ url_for('auth.password_fallback') }}">
+            Use my password instead
+        </a>
+
+        <div class="privacy-note">
+            <strong>Nothing about you is sent back to this page.</strong> The camera frames go
+            to the server, are compared against the enrolled face profiles, and are then
+            discarded. The browser only receives “recognised” or “not recognised”.
+            {% if liveness_enabled %}
+            The head-turn prompts are a basic liveness check: they stop a printed photo or a
+            picture on a phone screen, but they are not full anti-spoofing protection.
+            {% endif %}
+        </div>
+
+        <div class="auth-foot">
+            No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/face_login.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endblock %}

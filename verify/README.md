@@ -1,0 +1,87 @@
+# verify/ — proving it actually works
+
+Four independent checks. Run them in this order; each one assumes the previous
+one passed.
+
+| Script | Needs | What it proves |
+|---|---|---|
+| `verify_setup.py` | nothing running | Python, packages, `.env`, PostgreSQL connection, schema, InsightFace model, folder permissions |
+| `pytest` (project root) | nothing running | 91 automated tests: models, auth, face pipeline, liveness, CSRF, rate limiting |
+| `verify_api.py` | the app running | The real HTTP routes, session handling and access control, over the network |
+| `tune_threshold.py` | photos of real people | The right `FACE_DISTANCE_THRESHOLD` for **your** camera and lighting |
+
+---
+
+## 1. `verify_setup.py` — the environment
+
+```bash
+python verify/verify_setup.py
+```
+
+Prints one line per check. Exit code 0 means everything essential passed;
+`WARN` lines are things you can live with (for example, InsightFace not
+installed yet — password sign-in still works).
+
+Typical first-run output when the database has not been created yet:
+
+```
+[FAIL]  Table 'users' is missing
+         Fix: run database/schema.sql in pgAdmin 4 (or `flask init-db`).
+```
+
+## 2. `pytest` — the automated tests
+
+```bash
+python -m pytest          # from the project root
+python -m pytest -v       # one line per test
+python -m pytest tests/test_face.py -v
+```
+
+These need **no** PostgreSQL, **no** webcam and **no** downloaded model: the
+suite runs on SQLite in memory and replaces only `FaceService.detect` with a
+scriptable fake. Everything else — JPEG decoding, the quality gates, the
+cosine maths, the search index, the transactions, every HTTP route — is the
+real code.
+
+## 3. `verify_api.py` — the running application
+
+```bash
+# terminal 1
+python app.py
+
+# terminal 2
+python verify/verify_api.py
+python verify/verify_api.py http://127.0.0.1:8000     # a different port
+```
+
+Creates a throw-away account over real HTTP, walks the routes a browser would
+hit, and checks that protected pages are protected and that no biometric field
+name leaks into a page. It leaves the test account in the database and tells
+you the SQL to remove it.
+
+It deliberately does **not** enrol a face: that needs a real camera and a real
+person. Use the manual checklist in `README1.md` for that part.
+
+## 4. `tune_threshold.py` — the number that matters most
+
+```bash
+python verify/tune_threshold.py samples/
+```
+
+where `samples/` looks like:
+
+```
+samples/
+  alice/  a1.jpg a2.jpg a3.jpg a4.jpg a5.jpg
+  bob/    b1.jpg b2.jpg b3.jpg b4.jpg
+  carol/  c1.jpg c2.jpg c3.jpg
+```
+
+It measures the distance between pairs of photos of the **same** person and
+pairs of photos of **different** people, prints both distributions and the
+error rate at each candidate threshold, and recommends a value to put in
+`.env`.
+
+This is the single most valuable thing you can run before showing the project
+to anyone. A threshold chosen by guesswork is why most face-login demos either
+reject their own author or wave strangers through.

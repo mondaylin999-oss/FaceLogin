@@ -1,0 +1,208 @@
+-- ===========================================================================
+--  FaceLogin -- upgrade an EXISTING face_login database in place
+--
+--  Run this if your database already has these tables:
+--
+--      users       (id, username, password_hash, created_at)
+--      face_data   (id, user_id, face_encoding, created_at)
+--      login_logs  (id, user_id, login_time, login_method)
+--
+--  It ADDS the new columns, indexes and constraints this version needs.
+--  It does NOT drop a table, does NOT drop a column, and does NOT delete a
+--  single row. Every existing account, embedding and log entry survives.
+--
+--  How to run it in pgAdmin 4
+--  --------------------------
+--   1. Select the face_login database -> Tools -> Query Tool
+--   2. File -> Open -> database/migrate_existing.sql -> F5
+--
+--  Or:  psql -U postgres -d face_login -f database/migrate_existing.sql
+--
+--  Safe to run more than once: every statement is guarded.
+--
+--  Back up first anyway -- it takes ten seconds:
+--      pg_dump -U postgres face_login > face_login_backup.sql
+-- ===========================================================================
+
+BEGIN;
+
+-- ---------------------------------------------------------------------------
+-- 1. users
+-- ---------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active  BOOLEAN;
+
+UPDATE users SET updated_at = COALESCE(updated_at, created_at, NOW()) WHERE updated_at IS NULL;
+UPDATE users SET is_active  = TRUE WHERE is_active IS NULL;
+
+ALTER TABLE users ALTER COLUMN updated_at SET DEFAULT NOW();
+ALTER TABLE users ALTER COLUMN updated_at SET NOT NULL;
+ALTER TABLE users ALTER COLUMN is_active  SET DEFAULT TRUE;
+ALTER TABLE users ALTER COLUMN is_active  SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ix_users_username ON users (username);
+
+-- The case-insensitive unique index can only be created if no two existing
+-- usernames differ only by case. The DO block reports the clash instead of
+-- failing the whole migration with a bare error.
+DO $$
+DECLARE
+    clash TEXT;
+BEGIN
+    SELECT string_agg(LOWER(username), ', ')
+      INTO clash
+      FROM (SELECT username FROM users GROUP BY LOWER(username) HAVING COUNT(*) > 1) AS d;
+
+    IF clash IS NULL THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username_lower ON users (LOWER(username));
+    ELSE
+        RAISE WARNING
+            'Skipped ix_users_username_lower: these usernames differ only by letter case: %. '
+            'Rename or remove the duplicates, then run: '
+            'CREATE UNIQUE INDEX ix_users_username_lower ON users (LOWER(username));', clash;
+    END IF;
+END $$;
+
+
+-- ---------------------------------------------------------------------------
+-- 2. face_data
+-- ---------------------------------------------------------------------------
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS embedding_dim INTEGER;
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS model_name    VARCHAR(64);
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS det_score     DOUBLE PRECISION;
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS sample_index  INTEGER;
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS is_active     BOOLEAN;
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS image_path    VARCHAR(255);
+ALTER TABLE face_data ADD COLUMN IF NOT EXISTS updated_at    TIMESTAMPTZ;
+
+-- Backfill. Existing rows were enrolled with buffalo_l at 512 dimensions and
+-- are, by definition, the user's live profile -- so they become active.
+UPDATE face_data SET embedding_dim = COALESCE(embedding_dim, 512)          WHERE embedding_dim IS NULL;
+UPDATE face_data SET model_name    = COALESCE(model_name, 'buffalo_l')     WHERE model_name    IS NULL;
+UPDATE face_data SET sample_index  = COALESCE(sample_index, 0)             WHERE sample_index  IS NULL;
+UPDATE face_data SET is_active     = TRUE                                  WHERE is_active     IS NULL;
+UPDATE face_data SET updated_at    = COALESCE(updated_at, created_at, NOW()) WHERE updated_at  IS NULL;
+
+ALTER TABLE face_data ALTER COLUMN embedding_dim SET DEFAULT 512;
+ALTER TABLE face_data ALTER COLUMN embedding_dim SET NOT NULL;
+ALTER TABLE face_data ALTER COLUMN model_name    SET DEFAULT 'buffalo_l';
+ALTER TABLE face_data ALTER COLUMN model_name    SET NOT NULL;
+ALTER TABLE face_data ALTER COLUMN sample_index  SET DEFAULT 0;
+ALTER TABLE face_data ALTER COLUMN sample_index  SET NOT NULL;
+ALTER TABLE face_data ALTER COLUMN is_active     SET DEFAULT TRUE;
+ALTER TABLE face_data ALTER COLUMN is_active     SET NOT NULL;
+ALTER TABLE face_data ALTER COLUMN updated_at    SET DEFAULT NOW();
+ALTER TABLE face_data ALTER COLUMN updated_at    SET NOT NULL;
+
+CREATE INDEX IF NOT EXISTS ix_face_data_user_id     ON face_data (user_id);
+CREATE INDEX IF NOT EXISTS ix_face_data_user_active ON face_data (user_id, is_active);
+CREATE INDEX IF NOT EXISTS ix_face_data_updated_at  ON face_data (updated_at);
+
+
+-- ---------------------------------------------------------------------------
+-- 3. login_logs
+-- ---------------------------------------------------------------------------
+ALTER TABLE login_logs ADD COLUMN IF NOT EXISTS success    BOOLEAN;
+ALTER TABLE login_logs ADD COLUMN IF NOT EXISTS ip_address VARCHAR(64);
+ALTER TABLE login_logs ADD COLUMN IF NOT EXISTS user_agent VARCHAR(255);
+ALTER TABLE login_logs ADD COLUMN IF NOT EXISTS detail     VARCHAR(120);
+
+-- Older rows only recorded successful sign-ins.
+UPDATE login_logs SET success = TRUE WHERE success IS NULL;
+ALTER TABLE login_logs ALTER COLUMN success SET DEFAULT TRUE;
+ALTER TABLE login_logs ALTER COLUMN success SET NOT NULL;
+
+-- A failed attempt for an unknown identity has no user_id.
+ALTER TABLE login_logs ALTER COLUMN user_id DROP NOT NULL;
+
+-- Normalise any legacy method spellings before adding the CHECK constraint.
+UPDATE login_logs SET login_method = LOWER(TRIM(login_method));
+UPDATE login_logs SET login_method = 'face'     WHERE login_method IN ('facial', 'face_recognition', 'biometric');
+UPDATE login_logs SET login_method = 'password' WHERE login_method IN ('pwd', 'pass', 'manual', 'form');
+
+DO $$
+DECLARE
+    bad_values TEXT;
+BEGIN
+    SELECT string_agg(DISTINCT login_method, ', ')
+      INTO bad_values
+      FROM login_logs
+     WHERE login_method NOT IN ('face', 'password');
+
+    IF bad_values IS NULL THEN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_login_logs_method') THEN
+            ALTER TABLE login_logs
+                ADD CONSTRAINT ck_login_logs_method
+                CHECK (login_method IN ('face', 'password'));
+        END IF;
+    ELSE
+        RAISE WARNING
+            'Skipped ck_login_logs_method: login_logs still contains these methods: %. '
+            'Map them to face/password, then add the constraint by hand.', bad_values;
+    END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
+CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
+CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
+
+
+-- ---------------------------------------------------------------------------
+-- 4. Foreign keys -- make deletion cascade
+--
+--    The original schema very likely declared plain foreign keys with no
+--    ON DELETE action, which means deleting a user would fail (or, worse,
+--    leave orphaned biometric rows behind). These blocks find whatever the
+--    existing constraints are called, drop them, and recreate them with
+--    ON DELETE CASCADE.
+-- ---------------------------------------------------------------------------
+DO $$
+DECLARE
+    constraint_name TEXT;
+BEGIN
+    FOR constraint_name IN
+        SELECT con.conname
+          FROM pg_constraint con
+          JOIN pg_class rel ON rel.oid = con.conrelid
+         WHERE con.contype = 'f' AND rel.relname = 'face_data'
+    LOOP
+        EXECUTE format('ALTER TABLE face_data DROP CONSTRAINT %I', constraint_name);
+    END LOOP;
+
+    ALTER TABLE face_data
+        ADD CONSTRAINT fk_face_data_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+END $$;
+
+DO $$
+DECLARE
+    constraint_name TEXT;
+BEGIN
+    FOR constraint_name IN
+        SELECT con.conname
+          FROM pg_constraint con
+          JOIN pg_class rel ON rel.oid = con.conrelid
+         WHERE con.contype = 'f' AND rel.relname = 'login_logs'
+    LOOP
+        EXECUTE format('ALTER TABLE login_logs DROP CONSTRAINT %I', constraint_name);
+    END LOOP;
+
+    ALTER TABLE login_logs
+        ADD CONSTRAINT fk_login_logs_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE;
+END $$;
+
+COMMIT;
+
+-- ---------------------------------------------------------------------------
+-- Verification
+-- ---------------------------------------------------------------------------
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('users', 'face_data', 'login_logs')
+ORDER BY table_name, ordinal_position;
+
+SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
+UNION ALL SELECT 'face_data',  COUNT(*) FROM face_data
+UNION ALL SELECT 'login_logs', COUNT(*) FROM login_logs;

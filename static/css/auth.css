@@ -1,0 +1,239 @@
+/* ==========================================================================
+   FaceLogin -- authentication & camera screens
+   Loaded on top of style.css by login / register / face pages.
+   ========================================================================== */
+
+/* --- Centred auth shell ------------------------------------------------ */
+.auth-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--s6) var(--s4);
+    min-height: calc(100vh - 62px - 90px);
+}
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: var(--s6);
+}
+.auth-card.wide { max-width: 640px; }
+.auth-head { text-align: center; margin-bottom: var(--s5); }
+.auth-head h1 { margin-bottom: var(--s2); }
+.auth-head p  { margin-bottom: 0; font-size: .95rem; }
+.auth-logo {
+    width: 52px; height: 52px;
+    margin: 0 auto var(--s4);
+    border-radius: 15px;
+    background: linear-gradient(135deg, var(--brand-500), var(--brand-600));
+    display: grid; place-items: center;
+    color: #fff; font-size: 25px;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-600) 30%, transparent);
+}
+.auth-foot {
+    margin-top: var(--s5);
+    padding-top: var(--s4);
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: .9rem;
+    color: var(--text-3);
+}
+
+/* "or" separator between the face button and the password form */
+.or-split {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    margin: var(--s5) 0;
+    color: var(--text-3);
+    font-size: .8rem;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+}
+.or-split::before, .or-split::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+/* --- Camera ------------------------------------------------------------ */
+.camera-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    background: #0b0d12;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+.camera-stage video,
+.camera-stage canvas.preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    /* Mirrored so moving right on screen feels natural. The frame sent to the
+       server is taken from the un-mirrored video track, not from this view. */
+    transform: scaleX(-1);
+}
+.camera-stage.is-idle video { opacity: .25; }
+
+/* Oval guide that tells the user where to put their face */
+.camera-guide {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    display: grid;
+    place-items: center;
+}
+.camera-guide::after {
+    content: "";
+    width: 54%;
+    aspect-ratio: 3 / 4;
+    border: 3px dashed rgba(255, 255, 255, .55);
+    border-radius: 50%;
+    transition: border-color .2s ease;
+}
+.camera-stage[data-state="good"]  .camera-guide::after { border-color: #34d399; border-style: solid; }
+.camera-stage[data-state="bad"]   .camera-guide::after { border-color: #f87171; }
+.camera-stage[data-state="busy"]  .camera-guide::after { border-color: #fbbf24; }
+
+/* Overlay shown before the camera starts or when it fails */
+.camera-overlay {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: var(--s5);
+    background: rgba(11, 13, 18, .92);
+    color: #e5e7eb;
+    font-size: .95rem;
+}
+.camera-overlay[hidden] { display: none; }
+.camera-overlay h3 { color: #fff; }
+.camera-overlay p  { color: #cbd5e1; }
+
+/* The big instruction ("Turn your head to your LEFT") */
+.camera-instruction {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: var(--s4);
+    background: linear-gradient(to top, rgba(11, 13, 18, .92), transparent);
+    color: #fff;
+    text-align: center;
+    font-size: 1.02rem;
+    font-weight: 600;
+}
+.camera-instruction .sub {
+    display: block;
+    font-size: .84rem;
+    font-weight: 400;
+    color: #cbd5e1;
+    margin-top: 2px;
+}
+
+/* Live status line under the video */
+.status-line {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s4);
+    padding: var(--s3) var(--s4);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: .92rem;
+    min-height: 48px;
+    color: var(--text-2);
+}
+.status-line[data-tone="ok"]   { background: var(--ok-50);   color: var(--ok-600);   border-color: color-mix(in srgb, var(--ok-600) 25%, transparent); }
+.status-line[data-tone="err"]  { background: var(--err-50);  color: var(--err-600);  border-color: color-mix(in srgb, var(--err-600) 25%, transparent); }
+.status-line[data-tone="busy"] { background: var(--warn-50); color: var(--warn-600); border-color: color-mix(in srgb, var(--warn-600) 25%, transparent); }
+
+/* --- Spinner ----------------------------------------------------------- */
+.spinner {
+    width: 16px; height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    flex: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* --- Sample progress dots ---------------------------------------------- */
+.samples {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin-top: var(--s4);
+    flex-wrap: wrap;
+}
+.sample-dot {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    border: 2px solid var(--border-2);
+    color: var(--text-3);
+    font-size: .82rem;
+    font-weight: 600;
+    background: var(--surface);
+}
+.sample-dot.filled {
+    background: var(--ok-600);
+    border-color: var(--ok-600);
+    color: #fff;
+}
+.sample-dot.active { border-color: var(--brand-600); color: var(--brand-600); }
+
+.progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
+    margin-top: var(--s4);
+}
+.progress-fill {
+    height: 100%;
+    width: 0;
+    background: var(--brand-600);
+    border-radius: 999px;
+    transition: width .25s ease;
+}
+
+/* --- Step list on the challenge screen --------------------------------- */
+.steps { display: flex; gap: var(--s2); margin-top: var(--s4); flex-wrap: wrap; }
+.step {
+    flex: 1 1 120px;
+    padding: var(--s2) var(--s3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: .84rem;
+    color: var(--text-3);
+    background: var(--surface);
+}
+.step.active { border-color: var(--brand-600); color: var(--brand-600); font-weight: 600; }
+.step.done   { border-color: var(--ok-600); color: var(--ok-600); background: var(--ok-50); }
+
+/* --- Privacy note ------------------------------------------------------ */
+.privacy-note {
+    margin-top: var(--s5);
+    padding: var(--s4);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: .87rem;
+    color: var(--text-3);
+}
+.privacy-note strong { color: var(--text-2); }
+
+@media (max-width: 560px) {
+    .auth-card { padding: var(--s5) var(--s4); }
+    .auth-wrap { padding: var(--s4) var(--s3); min-height: 0; }
+    .camera-stage { aspect-ratio: 3 / 4; }
+}

@@ -84,19 +84,49 @@ if (Test-Path $venvPython) {
 }
 
 # ---------------------------------------------------------------------------
-Section "3. Dependencies"
+Section "3. Core dependencies"
+Log "These are all prebuilt wheels -- no compiler needed."
 Run "upgrade pip" "$python -m pip install --upgrade pip --quiet" | Out-Null
-$code = Run "install requirements" "$python -m pip install -r requirements.txt --quiet"
+$code = Run "install requirements.txt" "$python -m pip install -r requirements.txt --quiet"
 if ($code -ne 0) {
     Log ""
-    Log "If pip could not find a wheel for insightface or onnxruntime, you are"
-    Log "probably on Python 3.13. Install Python 3.11 or 3.12, delete the venv"
-    Log "folder, and run this script again."
+    Log "The CORE install failed. The application cannot start without this."
+    Log "If pip could not find a wheel at all, you are probably on Python 3.13 --"
+    Log "install Python 3.11 or 3.12, delete the venv folder, and run this again."
+}
+
+# ---------------------------------------------------------------------------
+Section "4. Face recognition dependencies (optional)"
+Log "insightface has no Windows wheel on PyPI, so pip must compile it."
+Log "If this step fails, the app STILL RUNS -- with password sign-in only."
+Log ""
+$faceCode = Run "install requirements-face.txt" "$python -m pip install -r requirements-face.txt"
+if ($faceCode -ne 0) {
+    $script:Failures--   # not a fatal failure: the app runs without it
+    Log ""
+    Log "  ----------------------------------------------------------------"
+    Log "  FACE RECOGNITION IS NOT INSTALLED. The app will still start, and"
+    Log "  password sign-in will work. Face sign-in will report that it is"
+    Log "  unavailable."
+    Log ""
+    Log "  The usual cause is a missing C++ compiler. Three ways to fix it:"
+    Log ""
+    Log "   1. Install Microsoft C++ Build Tools (official, ~2-7 GB):"
+    Log "        https://visualstudio.microsoft.com/visual-cpp-build-tools/"
+    Log "      Tick 'Desktop development with C++', install, REBOOT, then:"
+    Log "        venv\Scripts\activate"
+    Log "        pip install -r requirements-face.txt"
+    Log ""
+    Log "   2. Use conda:  conda install -c conda-forge insightface"
+    Log ""
+    Log "   3. Use a community-built wheel matching your Python version."
+    Log "      See README1.md, 'Installing the face stack on Windows'."
+    Log "  ----------------------------------------------------------------"
 }
 Run "package versions" "$python -m pip list" | Out-Null
 
 # ---------------------------------------------------------------------------
-Section "4. Configuration"
+Section "5. Configuration"
 if (Test-Path ".env") {
     Log ".env exists."
 } else {
@@ -107,16 +137,16 @@ if (Test-Path ".env") {
 }
 
 # ---------------------------------------------------------------------------
-Section "5. Environment self-check"
+Section "6. Environment self-check"
 Run "verify/verify_setup.py" "$python verify\verify_setup.py" | Out-Null
 
 # ---------------------------------------------------------------------------
-Section "6. Automated tests"
+Section "7. Automated tests"
 Log "These use an in-memory database and a fake camera -- no PostgreSQL needed."
 Run "pytest" "$python -m pytest -q" | Out-Null
 
 # ---------------------------------------------------------------------------
-Section "7. Application import"
+Section "8. Application import"
 Run "import the app" "$python -c `"from app import create_app; a=create_app(); print('routes:', len(list(a.url_map.iter_rules())))`"" | Out-Null
 
 # ---------------------------------------------------------------------------

@@ -54,11 +54,22 @@ PY="venv/bin/python"
 [ -x "$PY" ] || PY="python3"
 log "Using $PY"
 
-section "3. Dependencies"
+section "3. Core dependencies"
 run "upgrade pip"          "$PY" -m pip install --upgrade pip --quiet
-run "install requirements" "$PY" -m pip install -r requirements.txt --quiet
+run "install requirements.txt" "$PY" -m pip install -r requirements.txt --quiet
 
-section "4. Configuration"
+section "4. Face recognition dependencies (optional)"
+log "If this fails, the app still runs -- with password sign-in only."
+if "$PY" -m pip install -r requirements-face.txt >>"$REPORT" 2>&1; then
+    log "    [OK] face stack installed"
+else
+    log "    [SKIPPED] insightface could not be built."
+    log "    The app will start; face sign-in will report it is unavailable."
+    log "    Linux/macOS usually just need build tools:  build-essential / xcode-select --install"
+    log "    Or use conda:  conda install -c conda-forge insightface"
+fi
+
+section "5. Configuration"
 if [ -f .env ]; then
     log ".env exists."
 else
@@ -68,14 +79,14 @@ else
     FAILURES=$((FAILURES + 1))
 fi
 
-section "5. Environment self-check"
+section "6. Environment self-check"
 run "verify/verify_setup.py" "$PY" verify/verify_setup.py
 
-section "6. Automated tests"
+section "7. Automated tests"
 log "These use an in-memory database and a fake camera -- no PostgreSQL needed."
 run "pytest" "$PY" -m pytest -q
 
-section "7. Application import"
+section "8. Application import"
 run "import the app" "$PY" -c "from app import create_app; a = create_app(); print('routes:', len(list(a.url_map.iter_rules())))"
 
 section "Summary"

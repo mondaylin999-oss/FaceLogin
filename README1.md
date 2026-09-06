@@ -81,16 +81,24 @@ Three steps. Full detail in sections 3 and 4.
 ::    then open database/schema.sql in the Query Tool and press F5.
 ::    (Already have the old face_login database? Use migrate_existing.sql.)
 
-:: 2) PYTHON
+:: 2) PYTHON — core first, face stack second
 python -m venv venv
 venv\Scripts\activate
-pip install -r requirements.txt
+pip install -r requirements.txt          :: all prebuilt wheels, always works
+pip install -r requirements-face.txt     :: may need a C++ compiler — section 2.1
 copy .env.example .env
 ::    → edit .env: DATABASE_URL and SECRET_KEY
 
 :: 3) RUN
 python app.py
 ```
+
+> **Two requirements files, on purpose.** `insightface` publishes no Windows
+> wheel, so pip compiles it from source and fails on any machine without
+> Microsoft C++ Build Tools. If both were in one file, that failure would abort
+> the *entire* install and leave you with an empty venv and a baffling
+> `No module named 'click'`. Split, the core always installs and the app always
+> starts — with password sign-in — even when the face stack does not.
 
 Then open **http://127.0.0.1:5000**.
 
@@ -99,9 +107,64 @@ macOS / Linux:
 ```bash
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
+pip install -r requirements-face.txt
 cp .env.example .env      # then edit it
 python app.py
 ```
+
+### 2.1 Installing the face stack on Windows
+
+If you saw this:
+
+```
+ERROR: Failed building wheel for insightface
+ERROR: Could not build wheels for insightface, which is required to
+       install pyproject.toml-based projects
+```
+
+that is the expected result on a Windows machine with no C++ compiler.
+`insightface` ships only a source archive on PyPI; pip has to compile its
+Cython and C++ extensions, and there is nothing to compile with.
+
+**First, confirm the app itself is fine:**
+
+```bat
+venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
+
+It starts, and everything except face sign-in works. The log says so plainly:
+
+```
+ERROR Face recognition is NOT available: InsightFace is not installed.
+      Password sign-in still works. Fix the model, then restart.
+```
+
+**Then pick one of three ways to add face recognition:**
+
+| | Route | Time / size | Trade-off |
+|---|---|---|---|
+| **1** | [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) → tick **Desktop development with C++** → install → **reboot** → `pip install -r requirements-face.txt` | 20–40 min, 2–7 GB | The official route. Fixes this permanently for every Python package you will ever install |
+| **2** | `conda install -c conda-forge insightface` | ~5 min | Needs Miniconda/Anaconda, and moves you off plain venv |
+| **3** | A community-built wheel, e.g. from [hanamizuki-ai/pypi-wheels](https://huggingface.co/hanamizuki-ai/pypi-wheels/tree/main/insightface) | ~2 min | Fastest, but it is a **third-party binary from an unofficial source**. Only acceptable if you accept running someone else's compiled code |
+
+For route 3, match the wheel to your Python — `python --version` first:
+
+```bat
+:: Python 3.10 → cp310, 3.11 → cp311, 3.12 → cp312
+venv\Scripts\activate
+pip install onnxruntime==1.18.0
+pip install C:\path\to\insightface-0.7.3-cp310-cp310-win_amd64.whl
+python verify\verify_setup.py     :: section 5 should now say the model loaded
+```
+
+Route 1 is the one to choose if this project is going on your CV. "I installed
+the build toolchain" is a normal developer answer; "I downloaded a stranger's
+`.whl`" is a question you would rather not be asked in an interview.
+
+**Whichever route you take**, the first face request downloads the `buffalo_l`
+model pack (~300 MB) into `%USERPROFILE%\.insightface`.
 
 **Or just double-click `doctor.bat`.** It creates the venv, installs
 everything, checks Python, `.env`, PostgreSQL, the schema, the InsightFace
@@ -1352,7 +1415,25 @@ and any proxy. Password sign-in works meanwhile; face endpoints return 503.
 The venv is not activated, or `pip install -r requirements.txt` did not finish.
 `venv\Scripts\activate`, then reinstall.
 
-**pip cannot find a wheel for insightface / onnxruntime**
+**`ERROR: Failed building wheel for insightface`**
+Expected on Windows without a C++ compiler — insightface ships no Windows
+wheel. **The core install is a separate file precisely so this cannot break
+everything else**: run `pip install -r requirements.txt` and the app starts
+with password sign-in. Then add face recognition by one of the three routes in
+section 2.1.
+
+**`ModuleNotFoundError: No module named 'click'` (or `flask`, or `dotenv`)**
+The install aborted before it finished, so the venv is empty or partial. Almost
+always a knock-on effect of the insightface build failure above: pip stops at
+the first failure and installs nothing. Fix:
+
+```bat
+venv\Scripts\activate
+pip install -r requirements.txt
+python app.py
+```
+
+**pip cannot find a wheel for onnxruntime at all**
 You are on Python 3.13. Install 3.11 or 3.12, delete `venv`, start again.
 
 **The camera never starts**

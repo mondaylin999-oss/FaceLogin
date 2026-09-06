@@ -1,13 +1,32 @@
 # ===========================================================================
-#  FaceLogin -- Python dependencies
-#  Tested with Python 3.10 / 3.11 / 3.12 on Windows 10+ and Linux.
+#  FaceLogin -- CORE dependencies
+#
+#  Every package here installs from a prebuilt wheel on Windows, macOS and
+#  Linux. No compiler needed. This file alone gets the whole application
+#  running: accounts, password sign-in, dashboard, login history, profile,
+#  the database, CSRF, rate limiting and all 91 tests.
 #
 #      python -m venv venv
 #      venv\Scripts\activate            (Windows)
 #      pip install -r requirements.txt
 #
-#  NOTE for Python 3.13 users: insightface/onnxruntime wheels lag behind.
-#  Use Python 3.11 or 3.12 if pip cannot find a wheel.
+#  FACE RECOGNITION IS A SEPARATE FILE -- ON PURPOSE.
+#  ---------------------------------------------------
+#  insightface ships no Windows wheel: pip has to compile C++ and Cython
+#  extensions, which fails on any machine without Microsoft C++ Build Tools.
+#  When that happens inside a single requirements file, pip aborts the whole
+#  install and NOTHING gets installed -- you end up with a broken venv and a
+#  "No module named 'click'" error that looks unrelated.
+#
+#  So the face stack lives in requirements-face.txt. Install it second:
+#
+#      pip install -r requirements-face.txt
+#
+#  If that one fails, the application still runs -- password sign-in works and
+#  the face endpoints answer "Face sign-in is unavailable". See README1.md,
+#  "Installing the face stack on Windows", for the three ways to fix it.
+#
+#  NOTE for Python 3.13 users: onnxruntime wheels lag behind. Use 3.11 or 3.12.
 # ===========================================================================
 
 # --- Web framework ---------------------------------------------------------
@@ -16,6 +35,7 @@ Werkzeug==3.0.3
 Jinja2==3.1.4
 itsdangerous==2.2.0
 click==8.1.7
+blinker==1.8.2
 
 # --- Database --------------------------------------------------------------
 Flask-SQLAlchemy==3.1.1
@@ -30,16 +50,10 @@ Flask-WTF==1.2.1
 WTForms==3.1.2
 Flask-Limiter==3.7.0
 
-# --- Computer vision / face recognition ------------------------------------
+# --- Image handling & maths ------------------------------------------------
+# opencv-python and numpy both ship Windows wheels; no compiler required.
 numpy==1.26.4
 opencv-python==4.10.0.84
-insightface==0.7.3
-onnxruntime==1.18.0
-# insightface pulls these in; pinned so a fresh install is reproducible.
-scikit-image==0.24.0
-scipy==1.13.1
-Cython==3.0.10
-albumentations==1.4.8
 
 # --- Configuration ---------------------------------------------------------
 python-dotenv==1.0.1

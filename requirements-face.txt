@@ -1,0 +1,57 @@
+# ===========================================================================
+#  FaceLogin -- FACE RECOGNITION dependencies
+#
+#  Install this AFTER requirements.txt:
+#
+#      pip install -r requirements-face.txt
+#
+#  Without it the application runs perfectly well with password sign-in only.
+#  The face endpoints answer 503 "Face sign-in is unavailable", and the
+#  start-up log says so in one clear line. Nothing crashes.
+#
+#  ---------------------------------------------------------------------------
+#  WINDOWS: pip install insightface FAILS unless a C++ compiler is present
+#  ---------------------------------------------------------------------------
+#  insightface publishes no Windows wheel on PyPI, only a source archive, and
+#  building it needs Microsoft C++ Build Tools. If you see
+#
+#      ERROR: Failed building wheel for insightface
+#      ERROR: Could not build wheels for insightface
+#
+#  you have three options. README1.md, "Installing the face stack on Windows",
+#  explains the trade-offs.
+#
+#    1. Install the compiler (official route, ~2-7 GB, works forever after):
+#         https://visualstudio.microsoft.com/visual-cpp-build-tools/
+#       Tick "Desktop development with C++", install, REBOOT, then:
+#         pip install -r requirements-face.txt
+#
+#    2. Use conda, which ships a prebuilt insightface:
+#         conda install -c conda-forge insightface
+#
+#    3. Use a community-built wheel (fast, but a third-party binary -- only
+#       do this if you accept that trade-off; see README1.md):
+#         pip install onnxruntime==1.18.0
+#         pip install <path-to>\insightface-0.7.3-cp310-cp310-win_amd64.whl
+#
+#  Match the wheel to your Python: cp310 = 3.10, cp311 = 3.11, cp312 = 3.12.
+#  Check yours with:  python --version
+# ===========================================================================
+
+# The ONNX inference runtime. Ships wheels for Windows/macOS/Linux -- this
+# part never needs a compiler.
+onnxruntime==1.18.0
+
+# Cython and a build backend must exist BEFORE insightface is built from
+# source, otherwise the build fails before it reaches the compiler error.
+Cython==3.0.10
+setuptools>=68
+wheel
+
+# Detection + recognition models (buffalo_l). Source-only on Windows.
+insightface==0.7.3
+
+# Pulled in by insightface; pinned so a fresh install is reproducible.
+scikit-image==0.24.0
+scipy==1.13.1
+albumentations==1.4.8

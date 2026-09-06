@@ -132,7 +132,9 @@ class FaceService:
                 from insightface.app import FaceAnalysis  # type: ignore
             except Exception as exc:  # pragma: no cover - environment dependent
                 raise RuntimeError(
-                    "InsightFace is not installed. Run: pip install -r requirements.txt"
+                    "InsightFace is not installed. Run: pip install -r requirements-face.txt "
+                    "(on Windows this needs a C++ compiler -- see README1.md section 2.1). "
+                    "Password sign-in works without it."
                 ) from exc
 
             try:

@@ -1,8 +1,5 @@
 # FaceLogin — sign in with your face
 
-> **This is the guide for people who *use* FaceLogin.**
-> If you are setting it up, running it, or reading the code, open
-> **[README1.md](README1.md)** instead — that one is written for developers.
 
 FaceLogin is a website you sign in to by looking at your camera. If the camera
 does not recognise you — bad light, a new pair of glasses, a laptop with no

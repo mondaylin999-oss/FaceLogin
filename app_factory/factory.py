@@ -1,0 +1,50 @@
+import logging
+import os
+from pathlib import Path
+
+from flask import Flask
+
+from config import get_config
+from app_factory.cli import register_cli
+from app_factory.configuration import configure_sessions, safe_db_label, validate_secret_key
+from app_factory.extensions import init_extensions
+from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
+from app_factory.logging_setup import configure_logging
+from app_factory.routes import register_blueprints
+from app_factory.security import register_error_handlers, register_request_hooks
+
+logger = logging.getLogger("facelogin")
+
+
+def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
+    """Build and configure the Flask application."""
+    app = Flask("app", instance_relative_config=False)
+    config_class = get_config(config_name)
+    app.config.from_object(config_class)
+    if overrides:
+        app.config.update(overrides)
+
+    validate_secret_key(app)
+    configure_logging(app)
+    configure_sessions(app)
+    init_extensions(app)
+    register_blueprints(app)
+    register_error_handlers(app)
+    register_request_hooks(app)
+    register_cli(app)
+
+    ensure_runtime_lifecycle(app)
+
+    logger.info(
+        "FaceLogin started | env=%s | debug=%s | db=%s | liveness=%s | threshold=%.2f",
+        app.config["ENV_NAME"],
+        app.debug,
+        safe_db_label(app.config["SQLALCHEMY_DATABASE_URI"]),
+        app.config["LIVENESS_ENABLED"],
+        app.config["FACE_DISTANCE_THRESHOLD"],
+    )
+
+    if app.config["FACE_EAGER_LOAD"] and not app.config["TESTING"]:
+        preload_face_model(app)
+
+    return app

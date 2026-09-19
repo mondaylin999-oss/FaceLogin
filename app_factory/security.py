@@ -1,0 +1,129 @@
+from __future__ import annotations
+
+from flask import Flask, current_app, jsonify, render_template, request
+from flask_wtf.csrf import CSRFError
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
+
+from extensions import db
+from utils.security import generate_csp_nonce
+
+
+def wants_json() -> bool:
+    """True when the caller is the AJAX layer rather than a browser page load."""
+    if request.path.startswith("/api/"):
+        return True
+    if request.is_json:
+        return True
+    accept = request.accept_mimetypes
+    return accept.best == "application/json" and not accept.accept_html
+
+
+def register_request_hooks(app: Flask) -> None:
+    @app.before_request
+    def _assign_csp_nonce() -> None:
+        request.csp_nonce = generate_csp_nonce()  # type: ignore[attr-defined]
+
+    @app.context_processor
+    def _template_globals() -> dict:
+        from datetime import datetime, timezone
+        from flask_wtf.csrf import generate_csrf
+
+        return {
+            "app_name": "FaceLogin",
+            "csrf_token": generate_csrf,
+            "csp_nonce": getattr(request, "csp_nonce", ""),
+            "current_year": datetime.now(timezone.utc).year,
+            "liveness_enabled": bool(current_app.config["LIVENESS_ENABLED"]),
+        }
+
+
+def register_error_handlers(app: Flask) -> None:
+    """User-friendly pages for humans, JSON for the API, tracebacks for nobody."""
+    import logging
+
+    logger = logging.getLogger("facelogin")
+
+    def respond(status: int, message: str, code: str, title: str, hint: str = ""):
+        if wants_json():
+            body = {"success": False, "message": message, "code": code}
+            return jsonify(body), status
+        return render_template(
+            "error.html", status=status, title=title, message=message, hint=hint
+        ), status
+
+    @app.errorhandler(400)
+    def bad_request(_error):
+        return respond(400, "That request could not be understood.", "bad_request", "Bad request")
+
+    @app.errorhandler(401)
+    def unauthorised(_error):
+        return respond(401, "You need to sign in to see that page.", "unauthorized", "Sign in required")
+
+    @app.errorhandler(403)
+    def forbidden(_error):
+        return respond(403, "You do not have access to that page.", "forbidden", "Not allowed")
+
+    @app.errorhandler(404)
+    def not_found(_error):
+        return respond(
+            404, "We could not find that page.", "not_found", "Page not found",
+            "Check the address, or go back to your dashboard.",
+        )
+
+    @app.errorhandler(405)
+    def method_not_allowed(_error):
+        return respond(405, "That action is not allowed here.", "method_not_allowed", "Not allowed")
+
+    @app.errorhandler(413)
+    def payload_too_large(_error):
+        return respond(
+            413, "That image is too large. Please try again.", "too_large", "Upload too large"
+        )
+
+    @app.errorhandler(429)
+    def too_many_requests(_error):
+        return respond(
+            429,
+            "Too many attempts. Please wait a minute and try again.",
+            "rate_limited",
+            "Slow down",
+            "This limit protects every account from password-guessing attacks.",
+        )
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(error: CSRFError):
+        logger.warning("CSRF failure on %s: %s", request.path, error.description)
+        return respond(
+            400,
+            "Your session expired. Please reload the page and try again.",
+            "csrf_error",
+            "Session expired",
+        )
+
+    @app.errorhandler(SQLAlchemyError)
+    def database_error(error: SQLAlchemyError):
+        db.session.rollback()
+        logger.exception("Database error on %s", request.path)
+        return respond(
+            503,
+            "The database is unavailable right now. Please try again shortly.",
+            "database_unavailable",
+            "Service unavailable",
+            "If this keeps happening, check that PostgreSQL is running.",
+        )
+
+    @app.errorhandler(Exception)
+    def unexpected_error(error: Exception):
+        if isinstance(error, HTTPException):
+            return error
+        db.session.rollback()
+        logger.exception("Unhandled error on %s", request.path)
+        if app.debug:
+            raise error
+        return respond(
+            500,
+            "Something went wrong on our side. The error has been logged.",
+            "server_error",
+            "Server error",
+        )

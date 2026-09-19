@@ -137,7 +137,7 @@ class FaceService:
                 raise RuntimeError(
                     "InsightFace is not installed. Run: pip install -r requirements-face.txt "
                     "(on Windows this needs a C++ compiler -- see README1.md section 2.1). "
-                    "Password sign-in works without it."
+                    f"Password sign-in works without it. Import error: {type(exc).__name__}: {exc}"
                 ) from exc
 
             try:

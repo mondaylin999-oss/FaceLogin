@@ -60,7 +60,3 @@ python-dotenv==1.0.1
 
 # --- Production WSGI server (Windows-friendly) ----------------------------
 waitress==3.0.0
-
-# --- Tests -----------------------------------------------------------------
-pytest==8.2.2
-pytest-cov==5.0.0

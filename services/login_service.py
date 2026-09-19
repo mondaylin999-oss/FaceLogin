@@ -12,6 +12,7 @@ Rules enforced here
 from __future__ import annotations
 
 import logging
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import SQLAlchemyError
@@ -20,6 +21,7 @@ from extensions import db
 from models.login_log import LoginLog, LoginMethod
 from models.user import User
 from utils.security import client_ip, client_user_agent
+from utils.transactions import transactional
 
 logger = logging.getLogger(__name__)
 
@@ -50,15 +52,11 @@ def record_login(
         detail=(detail or None) and detail[:120],
     )
     try:
-        db.session.add(entry)
-        if commit:
-            db.session.commit()
+        with transactional(
+            "recording a login event",
+        ) if commit else nullcontext():
+            db.session.add(entry)
     except SQLAlchemyError:
-        db.session.rollback()
-        logger.exception(
-            "Could not write a login log entry (user_id=%s, method=%s, success=%s)",
-            getattr(user, "id", None), method, success,
-        )
         return None
 
     logger.info(

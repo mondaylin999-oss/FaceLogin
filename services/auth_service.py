@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from extensions import db
 from models.user import User
 from services.domain_models import AuthResult
+from utils.transactions import transactional
 from utils.validators import (
     normalise_username,
     validate_password,
@@ -61,15 +62,12 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
     user.set_password(password)
 
     try:
-        db.session.add(user)
-        db.session.commit()
+        with transactional("registering a user"):
+            db.session.add(user)
     except IntegrityError:
         # Somebody registered the same name between the check and the commit.
-        db.session.rollback()
         return AuthResult(False, None, "That username is already taken.", "duplicate_username")
     except SQLAlchemyError:
-        db.session.rollback()
-        logger.exception("Database error while registering a user")
         return AuthResult(
             False, None, "We could not create your account right now. Please try again.",
             "server_error",
@@ -127,11 +125,9 @@ def change_password(
         )
 
     try:
-        user.set_password(new_password)
-        db.session.commit()
+        with transactional("changing a password"):
+            user.set_password(new_password)
     except SQLAlchemyError:
-        db.session.rollback()
-        logger.exception("Database error while changing a password")
         return AuthResult(
             False, None, "We could not change your password right now. Please try again.",
             "server_error",

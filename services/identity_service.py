@@ -35,6 +35,7 @@ from models.user import User
 from services.domain_models import EnrollmentProgress
 from services.face_index import Candidate, MatchResult, get_index
 from services.face_service import FaceError, FaceSample, get_face_service
+from utils.transactions import transactional
 
 logger = logging.getLogger(__name__)
 
@@ -73,12 +74,15 @@ def start_enrollment(user: User) -> EnrollmentProgress:
 def cancel_enrollment(user: User) -> int:
     """Delete staged (inactive) samples. Returns how many were removed."""
     rows = _pending_query(user.id).all()
-    for row in rows:
-        _delete_image(row)
-        db.session.delete(row)
-    if rows:
-        db.session.commit()
-        logger.info("Discarded %d staged face sample(s) for user_id=%s", len(rows), user.id)
+    if not rows:
+        return 0
+
+    with transactional("discarding staged samples"):
+        for row in rows:
+            _delete_image(row)
+            db.session.delete(row)
+
+    logger.info("Discarded %d staged face sample(s) for user_id=%s", len(rows), user.id)
     return len(rows)
 
 
@@ -142,12 +146,10 @@ def add_sample(user: User, payload: str | bytes) -> tuple[EnrollmentProgress, Fa
         row.image_path = _store_image(image, sample)
 
     try:
-        db.session.add(row)
-        db.session.commit()
+        with transactional(f"staging a face sample for user_id={user.id}"):
+            db.session.add(row)
     except Exception:
-        db.session.rollback()
         _delete_image(row)
-        logger.exception("Failed to stage a face sample for user_id=%s", user.id)
         raise
 
     logger.info(
@@ -176,17 +178,15 @@ def finalise_enrollment(user: User) -> int:
     previous = _active_query(user.id).all()
     now = datetime.now(timezone.utc)
     try:
-        for row in previous:
-            _delete_image(row)
-            db.session.delete(row)
-        for index, row in enumerate(staged):
-            row.is_active = True
-            row.sample_index = index
-            row.updated_at = now
-        db.session.commit()
+        with transactional(f"finalising enrolment for user_id={user.id}"):
+            for row in previous:
+                _delete_image(row)
+                db.session.delete(row)
+            for index, row in enumerate(staged):
+                row.is_active = True
+                row.sample_index = index
+                row.updated_at = now
     except Exception:
-        db.session.rollback()
-        logger.exception("Failed to finalise enrolment for user_id=%s", user.id)
         raise
 
     get_index().invalidate()
@@ -203,13 +203,11 @@ def delete_face_data(user: User) -> int:
     if not rows:
         return 0
     try:
-        for row in rows:
-            _delete_image(row)
-            db.session.delete(row)
-        db.session.commit()
+        with transactional(f"deleting face data for user_id={user.id}"):
+            for row in rows:
+                _delete_image(row)
+                db.session.delete(row)
     except Exception:
-        db.session.rollback()
-        logger.exception("Failed to delete face data for user_id=%s", user.id)
         raise
 
     get_index().invalidate()

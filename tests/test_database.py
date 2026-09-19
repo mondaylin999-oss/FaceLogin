@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
 from models.user import User
+from utils.transactions import transactional
 
 
 # --- 1. Connection ------------------------------------------------------
@@ -23,6 +24,23 @@ def test_database_connection_works(db):
 def test_expected_tables_exist(db):
     tables = set(inspect(db.engine).get_table_names())
     assert {"users", "face_data", "login_logs"} <= tables
+
+
+def test_transactional_commits_and_rolls_back(db, caplog):
+    user = User(username="alice", is_active=True)
+    user.set_password("Another1!")
+    with transactional("creating a user"):
+        db.session.add(user)
+    assert User.query.filter_by(username="alice").count() == 1
+
+    duplicate = User(username="alice", is_active=True)
+    duplicate.set_password("Another1!")
+    with pytest.raises(IntegrityError):
+        with transactional("creating a duplicate user"):
+            db.session.add(duplicate)
+
+    assert User.query.filter_by(username="alice").count() == 1
+    assert "creating a duplicate user" in caplog.text
 
 
 def test_indexes_exist_on_hot_columns(db):

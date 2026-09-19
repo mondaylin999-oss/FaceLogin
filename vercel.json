@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "flask",
-  "buildCommand": "pip install -r requirements-face.txt && python verify/download_model.py buffalo_sc",
+  "buildCommand": "pip install -r requirements-face.txt && pip uninstall -y opencv-python && pip install --force-reinstall --no-deps numpy==1.26.4 opencv-python-headless==4.10.0.84 && python verify/download_model.py buffalo_sc",
   "functions": {
     "wsgi.py": {
       "excludeFiles": "{tests/**,database/**,deploy/**,supabase/**,README*.md,doctor.*}"

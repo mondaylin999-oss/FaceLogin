@@ -122,14 +122,11 @@ def _configure_sessions(app: Flask) -> None:
 
 
 def _configure_logging(app: Flask) -> None:
-    """Console + rotating file logging.
+    """Configure stdout logging and a rotating file on writable hosts.
 
     Passwords, hashes and embeddings are never passed to a logger anywhere in
     this codebase; the handlers below simply record what the app reports.
     """
-    log_dir = Path(app.config["LOG_DIR"])
-    log_dir.mkdir(parents=True, exist_ok=True)
-
     level = getattr(logging, str(app.config["LOG_LEVEL"]).upper(), logging.INFO)
     fmt = logging.Formatter(
         "%(asctime)s %(levelname)-8s [%(name)s] %(message)s", "%Y-%m-%d %H:%M:%S"
@@ -148,7 +145,12 @@ def _configure_logging(app: Flask) -> None:
     console._facelogin = True  # type: ignore[attr-defined]
     root.addHandler(console)
 
-    if not app.config["TESTING"]:
+    # Vercel functions have a read-only application filesystem. Their logs are
+    # collected from stdout, while long-running hosts can also keep a local
+    # rotating file.
+    if not app.config["TESTING"] and not os.environ.get("VERCEL"):
+        log_dir = Path(app.config["LOG_DIR"])
+        log_dir.mkdir(parents=True, exist_ok=True)
         file_handler = logging.handlers.RotatingFileHandler(
             log_dir / "facelogin.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8"
         )

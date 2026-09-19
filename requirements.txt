@@ -60,3 +60,15 @@ python-dotenv==1.0.1
 
 # --- Production WSGI server (Windows-friendly) ----------------------------
 waitress==3.0.0
+
+# --- Linux production face runtime -----------------------------------------
+# Vercel traces only the root dependency manifest when it creates the runtime
+# layer. Keep Windows' optional two-step install while declaring the complete
+# face stack for Linux hosts.
+insightface>=1.0.1,<2.0; sys_platform == "linux"
+onnxruntime>=1.18.0; sys_platform == "linux"
+onnx>=1.16.0; sys_platform == "linux"
+scikit-image>=0.22.0; sys_platform == "linux"
+scipy>=1.11.0; sys_platform == "linux"
+tqdm>=4.66.0; sys_platform == "linux"
+requests>=2.31.0; sys_platform == "linux"

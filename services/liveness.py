@@ -45,6 +45,17 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class LivenessEvaluation:
+    """Typed outcome of evaluating a single frame against a liveness challenge."""
+
+    passed: bool
+    message: str
+
+    def to_dict(self) -> dict[str, bool | str]:
+        return {"passed": self.passed, "message": self.message}
+
+
 # ---------------------------------------------------------------------- #
 # The challenges                                                         #
 # ---------------------------------------------------------------------- #

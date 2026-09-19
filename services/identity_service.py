@@ -23,7 +23,6 @@ from __future__ import annotations
 import logging
 import os
 import secrets
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -33,28 +32,11 @@ from flask import current_app
 from extensions import db
 from models.face_data import FaceData
 from models.user import User
+from services.domain_models import EnrollmentProgress
 from services.face_index import Candidate, MatchResult, get_index
 from services.face_service import FaceError, FaceSample, get_face_service
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class EnrollmentProgress:
-    """How far through enrolment a user is."""
-
-    captured: int
-    required: int
-    target: int
-    can_finish: bool
-
-    def to_dict(self) -> dict:
-        return {
-            "captured": self.captured,
-            "required": self.required,
-            "target": self.target,
-            "can_finish": self.can_finish,
-        }
 
 
 # ---------------------------------------------------------------------- #

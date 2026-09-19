@@ -15,15 +15,14 @@ from __future__ import annotations
 
 from typing import Any, Tuple
 
-from flask import jsonify
 from flask.wrappers import Response
+
+from services.domain_models import ApiError, ApiSuccess
 
 
 def ok(message: str = "", *, status: int = 200, **payload: Any) -> Tuple[Response, int]:
     """A successful JSON response."""
-    body: dict[str, Any] = {"success": True, "message": message}
-    body.update(payload)
-    return jsonify(body), status
+    return ApiSuccess(message=message, status=status, payload=payload).as_response()
 
 
 def fail(
@@ -36,8 +35,4 @@ def fail(
     is deliberately coarse: it never distinguishes "this user does not exist"
     from "this password is wrong".
     """
-    body: dict[str, Any] = {"success": False, "message": message}
-    if code:
-        body["code"] = code
-    body.update(payload)
-    return jsonify(body), status
+    return ApiError(message=message, code=code, status=status, payload=payload).as_response()

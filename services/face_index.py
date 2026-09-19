@@ -36,6 +36,8 @@ import threading
 from dataclasses import dataclass
 from typing import Iterable, Protocol
 
+from services.domain_models import MatchResult
+
 import numpy as np
 
 logger = logging.getLogger(__name__)
@@ -53,26 +55,6 @@ class Candidate:
     def similarity(self) -> float:
         """Cosine similarity, for display (1.0 = identical)."""
         return 1.0 - self.distance
-
-
-@dataclass(frozen=True)
-class MatchResult:
-    """The outcome of an identification attempt."""
-
-    matched: bool
-    user_id: int | None
-    distance: float | None
-    #: Distance of the best candidate belonging to a *different* user.
-    runner_up_distance: float | None
-    #: ``matched`` / ``no_match`` / ``ambiguous`` / ``no_enrolled_faces``
-    reason: str
-
-    @property
-    def confidence(self) -> float | None:
-        """A 0..1 score for logging and for the dashboard. Never sent raw."""
-        if self.distance is None:
-            return None
-        return max(0.0, min(1.0, 1.0 - self.distance))
 
 
 class EmbeddingIndex(Protocol):

@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from extensions import db
+from services.domain_models import ApiError
 from utils.security import generate_csp_nonce
 
 
@@ -46,8 +47,7 @@ def register_error_handlers(app: Flask) -> None:
 
     def respond(status: int, message: str, code: str, title: str, hint: str = ""):
         if wants_json():
-            body = {"success": False, "message": message, "code": code}
-            return jsonify(body), status
+            return ApiError(message=message, code=code, status=status).as_response()
         return render_template(
             "error.html", status=status, title=title, message=message, hint=hint
         ), status

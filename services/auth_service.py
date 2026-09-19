@@ -8,13 +8,12 @@ credential pair was wrong.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
-
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from extensions import db
 from models.user import User
+from services.domain_models import AuthResult
 from utils.validators import (
     normalise_username,
     validate_password,
@@ -28,16 +27,6 @@ logger = logging.getLogger(__name__)
 #: real cause.  Telling an attacker "no such user" turns the login form into a
 #: username oracle.
 GENERIC_LOGIN_FAILURE = "Incorrect username or password."
-
-
-@dataclass(frozen=True)
-class AuthResult:
-    """Outcome of an authentication or registration attempt."""
-
-    ok: bool
-    user: User | None = None
-    message: str = ""
-    code: str = ""
 
 
 def find_by_username(username: str | None) -> User | None:

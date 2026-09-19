@@ -1,0 +1,17 @@
+{
+  "services": {
+    "facelogin": {
+      "root": ".",
+      "buildCommand": "pip install --upgrade pip && pip install -r requirements.txt && pip install -r requirements-face.txt && python verify/download_model.py buffalo_sc"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "facelogin"
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@ from app_factory.configuration import validate_app_config
 from app_factory.environment import detect_environment_capabilities
 from app_factory.factory import create_app
 from app_factory.features import resolve_feature_flags
+from services.health_service import get_health_status
 
 
 class DummyClock:
@@ -132,3 +133,20 @@ def test_resolve_feature_flags_respects_runtime_capabilities():
     assert flags.experimental is False
     assert flags.to_dict()["image_retention"] is False
     assert flags.to_dict()["experimental"] is False
+
+
+def test_get_health_status_reports_app_database_model_and_storage_readiness():
+    app = create_app("testing")
+    health = get_health_status(app)
+
+    assert health.app is True
+    assert health.database is True
+    assert health.model is True
+    assert health.storage is True
+    assert health.ok is True
+    assert health.to_dict()["database"] is True
+
+    app.config["INSIGHTFACE_ROOT"] = "/this/path/does/not/exist"
+    failing = get_health_status(app)
+    assert failing.model is False
+    assert failing.ok is False

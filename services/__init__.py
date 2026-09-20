@@ -17,6 +17,7 @@ __all__ = [
     "auth_service",
     "face_index",
     "face_service",
+    "health_service",
     "identity_service",
     "liveness",
     "login_service",

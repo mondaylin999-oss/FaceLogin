@@ -7,6 +7,7 @@ from werkzeug.exceptions import HTTPException
 
 from extensions import db
 from services.domain_models import ApiError
+from services.exceptions import AppError
 from utils.security import generate_csp_nonce
 
 
@@ -99,6 +100,26 @@ def register_error_handlers(app: Flask) -> None:
             "Your session expired. Please reload the page and try again.",
             "csrf_error",
             "Session expired",
+        )
+
+    @app.errorhandler(AppError)
+    def app_error(error: AppError):
+        logger.warning("Application error on %s: %s (%s)", request.path, error.safe_message, error.code)
+        title = {
+            400: "Bad request",
+            401: "Sign in required",
+            403: "Not allowed",
+            404: "Page not found",
+            429: "Slow down",
+            500: "Server error",
+            503: "Service unavailable",
+        }.get(error.http_status, "Error")
+        return respond(
+            error.http_status,
+            error.safe_message,
+            error.code,
+            title,
+            error.remediation_hint or "",
         )
 
     @app.errorhandler(SQLAlchemyError)

@@ -35,6 +35,8 @@ from typing import Any, Sequence
 
 import numpy as np
 
+from services.exceptions import FaceRecognitionError
+
 logger = logging.getLogger(__name__)
 
 #: Matches the "data:image/jpeg;base64," prefix that a canvas toDataURL() adds.
@@ -44,19 +46,17 @@ _DATA_URL_RE = re.compile(r"^data:image/(?:jpeg|jpg|png|webp);base64,", re.IGNOR
 _MAX_FRAME_BYTES = 6 * 1024 * 1024
 
 
-class FaceError(Exception):
-    """A face-processing failure that is safe to show to the user.
+class FaceError(FaceRecognitionError):
+    """Face-processing failure that is safe to show to the user.
 
     ``code`` is a short slug the JavaScript switches on; ``message`` is the
-    sentence the user reads.  Anything that is *not* safe to show raises a
+    sentence the user reads. Anything that is *not* safe to show raises a
     normal exception instead and is turned into a generic 500 by the error
     handlers.
     """
 
-    def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
-        self.message = message
+    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+        super().__init__(code, message, http_status=400, remediation_hint=remediation_hint)
 
 
 @dataclass(frozen=True)

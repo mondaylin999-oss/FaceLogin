@@ -436,13 +436,41 @@ _service: FaceService | None = None
 _service_lock = threading.Lock()
 
 
+def _resolve_injected_service(config: Any | None) -> Any | None:
+    """Return the app-injected face-recognition implementation, if any."""
+    if config is None:
+        return None
+
+    from app_factory.dependencies import AppDependencies
+
+    app_dependencies = None
+    if isinstance(config, dict):
+        app_dependencies = config.get("APP_DEPENDENCIES")
+    elif hasattr(config, "get"):
+        app_dependencies = config.get("APP_DEPENDENCIES")
+    elif hasattr(config, "config"):
+        app_dependencies = getattr(config, "config").get("APP_DEPENDENCIES")
+
+    if app_dependencies is None:
+        return None
+    if isinstance(app_dependencies, AppDependencies):
+        return app_dependencies.resolve_face_recognition()
+    if hasattr(app_dependencies, "face_recognition"):
+        return getattr(app_dependencies, "face_recognition")
+    return None
+
+
 def get_face_service(config: Any | None = None) -> FaceService:
     """Return the process-wide :class:`FaceService`.
 
     ``config`` is only used the first time; afterwards the existing instance is
-    returned so the model is never loaded twice.
+    returned so the model is never loaded twice. If the app configuration has a
+    custom face-recognition implementation injected, that instance is preferred.
     """
     global _service
+    injected = _resolve_injected_service(config)
+    if injected is not None:
+        return injected
     if _service is None:
         with _service_lock:
             if _service is None:

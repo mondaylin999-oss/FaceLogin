@@ -7,6 +7,7 @@ from flask import Flask
 from config import get_config
 from app_factory.cli import register_cli
 from app_factory.configuration import configure_sessions, safe_db_label, validate_secret_key
+from app_factory.dependencies import AppDependencies
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
@@ -16,13 +17,25 @@ from app_factory.security import register_error_handlers, register_request_hooks
 logger = logging.getLogger("facelogin")
 
 
-def create_app(config_name: str | None = None, overrides: dict | None = None) -> Flask:
-    """Build and configure the Flask application."""
+def create_app(
+    config_name: str | None = None,
+    overrides: dict | None = None,
+    dependencies: dict | AppDependencies | None = None,
+) -> Flask:
+    """Build and configure the Flask application.
+
+    ``dependencies`` accepts a mapping or :class:`AppDependencies` instance for
+    face-recognition, database, clock, random, and storage implementations.
+    """
     app = Flask("app", instance_relative_config=False)
     config_class = get_config(config_name)
     app.config.from_object(config_class)
     if overrides:
         app.config.update(overrides)
+
+    app_dependencies = AppDependencies.from_mapping(dependencies)
+    app_dependencies.apply_to_config(app.config)
+    app.extensions["facelogin.dependencies"] = app_dependencies
 
     validate_secret_key(app)
     configure_logging(app)

@@ -28,7 +28,7 @@ def validate_secret_key(app) -> None:
 def configure_sessions(app) -> None:
     """Translate the minutes-based config value into a timedelta."""
     app.permanent_session_lifetime = timedelta(
-        minutes=int(app.config["PERMANENT_SESSION_LIFETIME_MINUTES"])
+        minutes=max(1, int(app.config["PERMANENT_SESSION_LIFETIME_MINUTES"]))
     )
 
 

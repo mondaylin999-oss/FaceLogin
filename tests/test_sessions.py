@@ -266,3 +266,83 @@ def test_face_enrollment_rotates_identifier(client, logged_in, enrol, db):
     assert old_record.is_revoked is True
     assert old_record.revocation_reason == "face_enrollment"
     assert SessionRecord.query.filter_by(is_revoked=False).count() == 1
+
+
+def test_idle_timeout_revokes_session_and_requires_login(app, client, make_user, db):
+    make_user("alice")
+    app.config.update(
+        SESSION_IDLE_TIMEOUT_MINUTES=10,
+        SESSION_ABSOLUTE_TIMEOUT_MINUTES=120,
+    )
+    _login(client)
+    record = _record_for_client(client)
+    record.created_at = datetime.now(timezone.utc) - timedelta(minutes=30)
+    record.last_activity_at = datetime.now(timezone.utc) - timedelta(minutes=11)
+    db.session.commit()
+
+    response = client.get("/dashboard", follow_redirects=False)
+    assert response.status_code == 302
+    assert "/login" in response.headers["Location"]
+    db.session.refresh(record)
+    assert record.is_revoked is True
+    assert record.revocation_reason == "idle_timeout"
+    assert record.revoked_at is not None
+    with client.session_transaction() as browser_session:
+        assert SESSION_TOKEN_KEY not in browser_session
+
+
+def test_absolute_timeout_wins_even_with_recent_activity(app, client, make_user, db):
+    make_user("alice")
+    app.config.update(
+        SESSION_IDLE_TIMEOUT_MINUTES=30,
+        SESSION_ABSOLUTE_TIMEOUT_MINUTES=60,
+    )
+    _login(client)
+    record = _record_for_client(client)
+    record.created_at = datetime.now(timezone.utc) - timedelta(minutes=61)
+    record.last_activity_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    db.session.commit()
+
+    response = client.get("/dashboard", follow_redirects=False)
+    assert response.status_code == 302
+    db.session.refresh(record)
+    assert record.is_revoked is True
+    assert record.revocation_reason == "absolute_timeout"
+
+
+def test_session_inside_both_timeouts_remains_authenticated(app, client, make_user, db):
+    make_user("alice")
+    app.config.update(
+        SESSION_IDLE_TIMEOUT_MINUTES=10,
+        SESSION_ABSOLUTE_TIMEOUT_MINUTES=60,
+        SESSION_ACTIVITY_UPDATE_SECONDS=3600,
+    )
+    _login(client)
+    record = _record_for_client(client)
+    record.created_at = datetime.now(timezone.utc) - timedelta(minutes=59)
+    record.last_activity_at = datetime.now(timezone.utc) - timedelta(minutes=9)
+    db.session.commit()
+
+    response = client.get("/dashboard")
+    assert response.status_code == 200
+    db.session.refresh(record)
+    assert record.is_revoked is False
+
+
+def test_activity_throttle_cannot_outlast_idle_timeout(app, client, make_user, db):
+    make_user("alice")
+    app.config.update(
+        SESSION_IDLE_TIMEOUT_MINUTES=1,
+        SESSION_ABSOLUTE_TIMEOUT_MINUTES=60,
+        SESSION_ACTIVITY_UPDATE_SECONDS=3600,
+    )
+    _login(client)
+    record = _record_for_client(client)
+    previous_activity = datetime.now(timezone.utc) - timedelta(seconds=40)
+    record.last_activity_at = previous_activity
+    db.session.commit()
+
+    assert client.get("/dashboard").status_code == 200
+    db.session.refresh(record)
+    refreshed = record.last_activity_at.replace(tzinfo=timezone.utc)
+    assert refreshed > previous_activity

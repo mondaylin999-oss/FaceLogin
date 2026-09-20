@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import ipaddress
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import current_app, session
 from flask_login import login_user
@@ -30,6 +30,21 @@ def _as_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def _timeout(name: str) -> timedelta:
+    """Return a positive configured timeout, even after a bad runtime override."""
+    minutes = max(1, int(current_app.config[name]))
+    return timedelta(minutes=minutes)
+
+
+def _expiry_reason(record: SessionRecord, now: datetime) -> str | None:
+    """Return the timeout that has expired, with absolute lifetime taking priority."""
+    if now - _as_utc(record.created_at) >= _timeout("SESSION_ABSOLUTE_TIMEOUT_MINUTES"):
+        return "absolute_timeout"
+    if now - _as_utc(record.last_activity_at) >= _timeout("SESSION_IDLE_TIMEOUT_MINUTES"):
+        return "idle_timeout"
+    return None
 
 
 def current_session_record() -> SessionRecord | None:
@@ -89,10 +104,15 @@ def _approximate_network(ip_address: str | None) -> str:
 def active_sessions_for_user(user: User) -> list[dict]:
     """Return active sessions with only coarse, user-useful metadata."""
     current = current_session_record()
-    cutoff = _utcnow() - current_app.permanent_session_lifetime
+    now = _utcnow()
+    idle_cutoff = now - _timeout("SESSION_IDLE_TIMEOUT_MINUTES")
+    absolute_cutoff = now - _timeout("SESSION_ABSOLUTE_TIMEOUT_MINUTES")
     records = (
         SessionRecord.query.filter_by(user_id=user.id, is_revoked=False)
-        .filter(SessionRecord.last_activity_at >= cutoff)
+        .filter(
+            SessionRecord.last_activity_at > idle_cutoff,
+            SessionRecord.created_at > absolute_cutoff,
+        )
         .order_by(SessionRecord.last_activity_at.desc())
         .all()
     )
@@ -127,9 +147,12 @@ def revoke_other_session(user: User, record_id: int) -> str:
 def revoke_all_other_sessions(user: User) -> int:
     """Revoke every active session for *user* except this browser."""
     current = current_session_record()
-    cutoff = _utcnow() - current_app.permanent_session_lifetime
+    now = _utcnow()
+    idle_cutoff = now - _timeout("SESSION_IDLE_TIMEOUT_MINUTES")
+    absolute_cutoff = now - _timeout("SESSION_ABSOLUTE_TIMEOUT_MINUTES")
     query = SessionRecord.query.filter_by(user_id=user.id, is_revoked=False).filter(
-        SessionRecord.last_activity_at >= cutoff
+        SessionRecord.last_activity_at > idle_cutoff,
+        SessionRecord.created_at > absolute_cutoff,
     )
     if current is not None:
         query = query.filter(SessionRecord.id != current.id)
@@ -218,7 +241,23 @@ def validate_and_touch(user: User) -> bool:
         return False
 
     now = _utcnow()
-    update_seconds = max(0, int(current_app.config["SESSION_ACTIVITY_UPDATE_SECONDS"]))
+    expiry_reason = _expiry_reason(record, now)
+    if expiry_reason is not None:
+        record.is_revoked = True
+        record.revoked_at = now
+        record.revocation_reason = expiry_reason
+        db.session.commit()
+        return False
+
+    configured_update_seconds = max(
+        0, int(current_app.config["SESSION_ACTIVITY_UPDATE_SECONDS"])
+    )
+    # Persist activity often enough to stay safely inside even a very short
+    # idle timeout, regardless of an overly large write-throttle setting.
+    idle_half_life = max(
+        1, int(_timeout("SESSION_IDLE_TIMEOUT_MINUTES").total_seconds() / 2)
+    )
+    update_seconds = min(configured_update_seconds, idle_half_life)
     elapsed = (now - _as_utc(record.last_activity_at)).total_seconds()
     if elapsed >= update_seconds:
         record.last_activity_at = now
@@ -226,6 +265,7 @@ def validate_and_touch(user: User) -> bool:
         record.user_agent = client_user_agent()
         db.session.commit()
     return True
+
 
 def revoke_current_session(reason: str = "logout") -> bool:
     """Revoke this browser's record. Returns whether a record was found."""

@@ -101,6 +101,8 @@ def sessions():
     return render_template(
         "sessions.html",
         sessions=session_service.active_sessions_for_user(current_user),
+        idle_timeout_minutes=int(current_app.config["SESSION_IDLE_TIMEOUT_MINUTES"]),
+        absolute_timeout_minutes=int(current_app.config["SESSION_ABSOLUTE_TIMEOUT_MINUTES"]),
     )
 
 

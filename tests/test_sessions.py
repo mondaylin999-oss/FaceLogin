@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from models.session_record import SessionRecord
 from services.session_service import SESSION_TOKEN_KEY
+from tests.conftest import make_embedding
 
 
 def _login(
@@ -25,6 +26,10 @@ def _login(
 
 def test_password_login_creates_hashed_session_record(client, make_user):
     user = make_user("alice")
+    fixed_token = "attacker-controlled-session-token"
+    with client.session_transaction() as browser_session:
+        browser_session[SESSION_TOKEN_KEY] = fixed_token
+        browser_session["attacker_supplied_state"] = "must-not-survive"
     response = _login(client)
     assert response.status_code == 302
 
@@ -38,6 +43,9 @@ def test_password_login_creates_hashed_session_record(client, make_user):
 
     with client.session_transaction() as browser_session:
         raw_token = browser_session[SESSION_TOKEN_KEY]
+        assert "attacker_supplied_state" not in browser_session
+        assert browser_session.get("_user_id") == str(user.id)
+    assert raw_token != fixed_token
     assert record.token_hash == hashlib.sha256(raw_token.encode()).hexdigest()
     assert raw_token != record.token_hash
     assert raw_token not in repr(record.to_safe_dict())
@@ -215,3 +223,46 @@ def test_expired_session_is_not_listed_as_active(client, make_user, db):
     assert response.status_code == 200
     assert b"Secret Stale Browser" not in response.data
     assert b"192.0.2.0/24" not in response.data
+
+
+def test_password_change_rotates_identifier_and_revokes_old_record(client, make_user, db):
+    make_user("alice")
+    _login(client)
+    old_record = _record_for_client(client)
+    with client.session_transaction() as browser_session:
+        old_token = browser_session[SESSION_TOKEN_KEY]
+
+    response = client.post(
+        "/profile/password",
+        data={
+            "current_password": "Str0ngPass!1",
+            "new_password": "BrandNew!9",
+            "confirm_password": "BrandNew!9",
+        },
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    with client.session_transaction() as browser_session:
+        assert browser_session[SESSION_TOKEN_KEY] != old_token
+        assert browser_session.get("_user_id") is not None
+
+    db.session.refresh(old_record)
+    assert old_record.is_revoked is True
+    assert old_record.revocation_reason == "password_changed"
+    assert SessionRecord.query.filter_by(is_revoked=False).count() == 1
+
+
+def test_face_enrollment_rotates_identifier(client, logged_in, enrol, db):
+    logged_in("alice")
+    old_record = _record_for_client(client)
+    with client.session_transaction() as browser_session:
+        old_token = browser_session[SESSION_TOKEN_KEY]
+
+    enrol(make_embedding(211))
+
+    with client.session_transaction() as browser_session:
+        assert browser_session[SESSION_TOKEN_KEY] != old_token
+    db.session.refresh(old_record)
+    assert old_record.is_revoked is True
+    assert old_record.revocation_reason == "face_enrollment"
+    assert SessionRecord.query.filter_by(is_revoked=False).count() == 1

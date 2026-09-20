@@ -23,7 +23,7 @@ from flask import (
     session,
     url_for,
 )
-from flask_login import current_user, login_required, login_user
+from flask_login import current_user, login_required
 
 from extensions import limiter
 from models.login_log import LoginMethod
@@ -122,7 +122,9 @@ def api_register_complete():
     except FaceError as exc:
         return fail(exc.message, code=exc.code, status=400)
 
-    logger.info("Face enrolment finalised for user_id=%s", current_user.id)
+    user = current_user._get_current_object()
+    session_service.rotate_authenticated_session(user, "face_enrollment")
+    logger.info("Face enrolment finalised for user_id=%s", user.id)
     return ok(
         f"Face registration complete. {count} samples saved.",
         redirect=url_for("dashboard.dashboard"),
@@ -353,9 +355,7 @@ def _finish_face_login(probes: list, final_probe):
             retry_url=url_for("face.face_login"),
         )
 
-    login_user(user, remember=False)
-    session.permanent = True
-    session_service.create_session(user)
+    session_service.rotate_authenticated_session(user, "face_login")
     login_service.record_login(user, LoginMethod.FACE)
     logger.info(
         "Face sign-in succeeded for user_id=%s (distance=%.4f)",

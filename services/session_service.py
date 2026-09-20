@@ -8,6 +8,7 @@ import secrets
 from datetime import datetime, timezone
 
 from flask import current_app, session
+from flask_login import login_user
 
 from extensions import db
 from models.session_record import SessionRecord
@@ -163,6 +164,40 @@ def create_session(user: User) -> SessionRecord:
     )
     db.session.add(record)
     db.session.commit()
+    session[SESSION_TOKEN_KEY] = token
+    return record
+
+
+def rotate_authenticated_session(user: User, reason: str = "authentication") -> SessionRecord:
+    """Replace all browser-side session state and its database identifier.
+
+    Use this after authentication or any security/privilege state change. The
+    old database record is revoked before a fresh random token is installed,
+    and attacker-supplied pre-authentication keys are discarded wholesale.
+    """
+    previous = current_session_record()
+    now = _utcnow()
+    if previous is not None and not previous.is_revoked:
+        previous.is_revoked = True
+        previous.revoked_at = now
+        previous.revocation_reason = reason[:80]
+
+    token = secrets.token_urlsafe(32)
+    record = SessionRecord(
+        user_id=user.id,
+        token_hash=_token_hash(token),
+        created_at=now,
+        last_activity_at=now,
+        ip_address=client_ip(),
+        user_agent=client_user_agent(),
+    )
+    db.session.add(record)
+    db.session.commit()
+
+    session.clear()
+    if not login_user(user, remember=False):  # defensive: callers already check this
+        raise RuntimeError("Cannot establish a session for an inactive account.")
+    session.permanent = True
     session[SESSION_TOKEN_KEY] = token
     return record
 

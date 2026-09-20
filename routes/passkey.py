@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 
 from flask import Blueprint, current_app, request, session, url_for
-from flask_login import current_user, login_required, login_user
+from flask_login import current_user, login_required
 from webauthn import base64url_to_bytes
 from webauthn.helpers import bytes_to_base64url
 
@@ -138,9 +138,7 @@ def login_complete():
         login_service.record_login(None, LoginMethod.PASSKEY, success=False, detail=exc.code)
         return fail(exc.message, status=exc.status, code=exc.code)
 
-    login_user(user, remember=False)
-    session.permanent = True
-    session_service.create_session(user)
+    session_service.rotate_authenticated_session(user, "passkey_login")
     login_service.record_login(user, LoginMethod.PASSKEY, detail=f"credential:{item.id}")
     return ok(
         f"Welcome back, {user.username}.",

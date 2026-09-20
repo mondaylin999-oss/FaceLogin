@@ -140,6 +140,9 @@ def change_password():
         request.form.get("new_password", ""),
         request.form.get("confirm_password", ""),
     )
+    if result.ok:
+        user = current_user._get_current_object()
+        session_service.rotate_authenticated_session(user, "password_changed")
     flash(result.message, "success" if result.ok else "error")
     return redirect(url_for("dashboard.profile"))
 

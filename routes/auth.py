@@ -19,7 +19,7 @@ from flask import (
     session,
     url_for,
 )
-from flask_login import current_user, login_required, login_user, logout_user
+from flask_login import current_user, login_required, logout_user
 
 from extensions import limiter
 from models.login_log import LoginMethod
@@ -70,9 +70,7 @@ def register():
         return render_template("register.html", username=username), 400
 
     assert result.user is not None
-    login_user(result.user, remember=False)
-    session.permanent = True
-    session_service.create_session(result.user)
+    session_service.rotate_authenticated_session(result.user, "registration")
     login_service.record_login(result.user, LoginMethod.PASSWORD, detail="registration")
 
     flash("Welcome to FaceLogin. Let's set up face sign-in.", "success")
@@ -129,9 +127,7 @@ def _handle_password_login(template: str):
         return render_template(template, username=username, next=request.form.get("next", "")), 401
 
     assert result.user is not None
-    login_user(result.user, remember=False)
-    session.permanent = True
-    session_service.create_session(result.user)
+    session_service.rotate_authenticated_session(result.user, "password_login")
     login_service.record_login(result.user, LoginMethod.PASSWORD)
 
     flash(f"Welcome back, {result.user.username}.", "success")

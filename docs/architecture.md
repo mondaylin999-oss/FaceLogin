@@ -431,3 +431,19 @@ The right target architecture is incremental and conservative:
 - evolve toward a pluggable vector backend and multi-worker deployment when needed
 
 That path keeps runtime behavior stable while making the codebase easier to operate, test, and scale.
+
+## 9. Backend boundaries
+
+The project should keep these boundaries explicit at every layer:
+
+- HTTP boundary: route modules only read request data, validate payloads, and return responses. They are the network adapter boundary, not the domain logic owner.
+- Service boundary: service modules own business rules, workflow orchestration, validation, and state transitions. They may call repositories or infrastructure helpers, but they do not depend on Flask request objects.
+- Infrastructure boundary: config, environment detection, model loading, persistence, and deployment adapters live here. This layer knows about databases, filesystems, process state, and runtime capabilities.
+
+Routes are HTTP adapters. Service logic remains domain code. Infrastructure code handles the runtime environment.
+
+Services do not import routes. Repositories do not render templates. The top-level app factory is the only place that binds the runtime together.
+
+This boundary policy keeps the codebase easier to test, easier to reason about, and safer to evolve without changing browser-facing behavior.
+
+## 10. Summary

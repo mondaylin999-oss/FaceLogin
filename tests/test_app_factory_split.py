@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from app_factory.configuration import validate_app_config
@@ -188,3 +190,17 @@ def test_resolve_runtime_context_unifies_environment_feature_and_version_data():
 
     app = create_app("testing")
     assert app.extensions["facelogin.runtime"].capabilities.platform == "local"
+
+
+def test_architecture_doc_documents_backend_boundaries():
+    doc = Path(__file__).resolve().parents[1] / "docs" / "architecture.md"
+    text = doc.read_text(encoding="utf-8")
+
+    for marker in (
+        "HTTP boundary",
+        "Service boundary",
+        "Infrastructure boundary",
+        "Routes are HTTP adapters",
+        "Services do not import routes",
+    ):
+        assert marker in text

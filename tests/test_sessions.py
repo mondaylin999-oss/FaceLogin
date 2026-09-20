@@ -9,12 +9,16 @@ from models.session_record import SessionRecord
 from services.session_service import SESSION_TOKEN_KEY
 
 
-def _login(client, user_agent: str = "FaceLogin Test Browser"):
+def _login(
+    client,
+    user_agent: str = "FaceLogin Test Browser",
+    ip_address: str = "203.0.113.42",
+):
     return client.post(
         "/login",
         data={"username": "alice", "password": "Str0ngPass!1"},
         headers={"User-Agent": user_agent},
-        environ_overrides={"REMOTE_ADDR": "203.0.113.42"},
+        environ_overrides={"REMOTE_ADDR": ip_address},
         follow_redirects=False,
     )
 
@@ -105,3 +109,109 @@ def test_legacy_login_cookie_is_upgraded(client, make_user, db):
     assert SessionRecord.query.filter_by(user_id=user.id, is_revoked=False).count() == 1
     with client.session_transaction() as browser_session:
         assert browser_session.get(SESSION_TOKEN_KEY)
+
+
+def _record_for_client(client):
+    with client.session_transaction() as browser_session:
+        raw_token = browser_session[SESSION_TOKEN_KEY]
+    return SessionRecord.query.filter_by(
+        token_hash=hashlib.sha256(raw_token.encode()).hexdigest()
+    ).one()
+
+
+def test_session_page_identifies_current_and_minimizes_metadata(app, client, make_user):
+    make_user("alice")
+    chrome_ua = (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36"
+    )
+    _login(client, chrome_ua, "203.0.113.42")
+    other_client = app.test_client()
+    _login(
+        other_client,
+        "Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1",
+        "198.51.100.19",
+    )
+
+    response = client.get("/sessions")
+    assert response.status_code == 200
+    assert response.data.count(b"Current session") == 1
+    assert b"Chrome on Windows" in response.data
+    assert b"Safari on iPhone" in response.data
+    assert b"203.0.113.0/24" in response.data
+    assert b"203.0.113.42" not in response.data
+    assert chrome_ua.encode() not in response.data
+    assert b"token_hash" not in response.data
+
+
+def test_user_can_revoke_another_session(app, client, make_user, db):
+    make_user("alice")
+    _login(client)
+    other_client = app.test_client()
+    _login(other_client)
+    other_record = _record_for_client(other_client)
+
+    response = client.post(f"/sessions/{other_record.id}/revoke", follow_redirects=True)
+    assert response.status_code == 200
+    assert b"session has been signed out" in response.data
+    db.session.refresh(other_record)
+    assert other_record.is_revoked is True
+    assert other_record.revocation_reason == "revoked_by_user"
+    assert other_client.get("/dashboard").status_code == 302
+
+
+def test_user_cannot_revoke_current_or_another_users_session(client, make_user, db):
+    alice = make_user("alice")
+    bob = make_user("bob")
+    _login(client)
+    current = _record_for_client(client)
+    bobs_record = SessionRecord(user_id=bob.id, token_hash="b" * 64)
+    db.session.add(bobs_record)
+    db.session.commit()
+
+    response = client.post(f"/sessions/{current.id}/revoke", follow_redirects=True)
+    assert b"Use Sign out" in response.data
+    db.session.refresh(current)
+    assert current.user_id == alice.id
+    assert current.is_revoked is False
+
+    response = client.post(f"/sessions/{bobs_record.id}/revoke", follow_redirects=True)
+    assert b"not found or was already revoked" in response.data
+    db.session.refresh(bobs_record)
+    assert bobs_record.is_revoked is False
+
+
+def test_revoke_all_other_sessions_keeps_current(app, client, make_user, db):
+    make_user("alice")
+    _login(client)
+    current = _record_for_client(client)
+    second = app.test_client()
+    third = app.test_client()
+    _login(second)
+    _login(third)
+
+    response = client.post("/sessions/revoke-others", follow_redirects=True)
+    assert b"Signed out 2 other sessions" in response.data
+    db.session.refresh(current)
+    assert current.is_revoked is False
+    assert SessionRecord.query.filter_by(is_revoked=True).count() == 2
+
+
+def test_expired_session_is_not_listed_as_active(client, make_user, db):
+    user = make_user("alice")
+    _login(client)
+    stale = SessionRecord(
+        user_id=user.id,
+        token_hash="c" * 64,
+        created_at=datetime.now(timezone.utc) - timedelta(days=2),
+        last_activity_at=datetime.now(timezone.utc) - timedelta(days=2),
+        user_agent="Secret Stale Browser/99.7",
+        ip_address="192.0.2.55",
+    )
+    db.session.add(stale)
+    db.session.commit()
+
+    response = client.get("/sessions")
+    assert response.status_code == 200
+    assert b"Secret Stale Browser" not in response.data
+    assert b"192.0.2.0/24" not in response.data

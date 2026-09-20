@@ -31,6 +31,8 @@
                    {% if request.endpoint == 'dashboard.login_history' %}aria-current="page"{% endif %}>Login history</a>
                 <a class="nav-link" href="{{ url_for('dashboard.profile') }}"
                    {% if request.endpoint == 'dashboard.profile' %}aria-current="page"{% endif %}>Profile</a>
+                <a class="nav-link" href="{{ url_for('dashboard.sessions') }}"
+                   {% if request.endpoint in ('dashboard.sessions', 'dashboard.revoke_session', 'dashboard.revoke_other_sessions') %}aria-current="page"{% endif %}>Sessions</a>
                 <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-secondary btn-sm">Sign out</button>

@@ -183,7 +183,7 @@ def test_logout_requires_post(client, logged_in):
 
 
 def test_protected_pages_redirect_anonymous_visitors(client):
-    for path in ("/dashboard", "/login-history", "/profile", "/face/register"):
+    for path in ("/dashboard", "/login-history", "/profile", "/sessions", "/face/register"):
         response = client.get(path)
         assert response.status_code == 302, path
         assert "/login" in response.headers["Location"], path

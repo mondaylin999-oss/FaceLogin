@@ -47,15 +47,13 @@ class SessionRecord(db.Model):
     )
 
     def to_safe_dict(self) -> dict:
-        """Return metadata suitable for an account-security screen."""
+        """Return status without token, exact network, or raw browser data."""
         return {
             "id": self.id,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "last_activity_at": (
                 self.last_activity_at.isoformat() if self.last_activity_at else None
             ),
-            "ip_address": self.ip_address,
-            "user_agent": self.user_agent,
             "is_revoked": self.is_revoked,
             "revoked_at": self.revoked_at.isoformat() if self.revoked_at else None,
             "revocation_reason": self.revocation_reason,

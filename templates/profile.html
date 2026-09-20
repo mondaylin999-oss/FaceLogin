@@ -176,6 +176,12 @@
     <p class="status-line mt-4" id="passkey-status" role="status" aria-live="polite"></p>
 </div>
 
+<div class="card mt-4">
+    <div class="card-head"><h2>Active sessions</h2></div>
+    <p>See the devices signed in to your account and revoke access from other browsers.</p>
+    <a class="btn btn-secondary" href="{{ url_for('dashboard.sessions') }}">Manage sessions</a>
+</div>
+
 <!-- -------------------------------------------------------------------- -->
 <div class="card mt-4">
     <div class="card-head"><h2>Change password</h2></div>
@@ -208,8 +214,8 @@
     <div class="card-head"><h2>Your data</h2></div>
     <p>
         FaceLogin stores your username, a one-way hash of your password, your face
-        embeddings, registered passkey public keys, and a record of each sign-in
-        (time, method, IP address and browser).
+        embeddings, registered passkey public keys, active-session records, and a record
+        of each sign-in (time, method, IP address and browser).
         It does not store your password, and it does not store photographs of you
         {%- if config.STORE_FACE_IMAGES %} unless the administrator has enabled audit
         images, which is the case on this installation{%- endif %}.

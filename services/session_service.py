@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import secrets
 from datetime import datetime, timezone
 
@@ -36,6 +37,110 @@ def current_session_record() -> SessionRecord | None:
     if not isinstance(token, str) or not token:
         return None
     return SessionRecord.query.filter_by(token_hash=_token_hash(token)).first()
+
+
+def _device_label(user_agent: str | None) -> str:
+    """Reduce a raw user-agent to a non-identifying browser/OS label."""
+    value = user_agent or ""
+    if "Edg/" in value:
+        browser = "Edge"
+    elif "Firefox/" in value:
+        browser = "Firefox"
+    elif "Chrome/" in value or "CriOS/" in value:
+        browser = "Chrome"
+    elif "Safari/" in value:
+        browser = "Safari"
+    else:
+        browser = "Browser"
+
+    if "Windows" in value:
+        platform = "Windows"
+    elif "iPhone" in value:
+        platform = "iPhone"
+    elif "iPad" in value:
+        platform = "iPad"
+    elif "Android" in value:
+        platform = "Android"
+    elif "Macintosh" in value or "Mac OS" in value:
+        platform = "macOS"
+    elif "Linux" in value:
+        platform = "Linux"
+    else:
+        platform = "unknown device"
+    return f"{browser} on {platform}"
+
+
+def _approximate_network(ip_address: str | None) -> str:
+    """Mask host-specific IP bits before displaying network information."""
+    if not ip_address:
+        return "Network unavailable"
+    try:
+        address = ipaddress.ip_address(ip_address.split("%", 1)[0])
+        if address.is_loopback:
+            return "Local network"
+        prefix = 24 if address.version == 4 else 64
+        network = ipaddress.ip_network(f"{address}/{prefix}", strict=False)
+        return f"{network.network_address}/{prefix}"
+    except ValueError:
+        return "Network unavailable"
+
+
+def active_sessions_for_user(user: User) -> list[dict]:
+    """Return active sessions with only coarse, user-useful metadata."""
+    current = current_session_record()
+    cutoff = _utcnow() - current_app.permanent_session_lifetime
+    records = (
+        SessionRecord.query.filter_by(user_id=user.id, is_revoked=False)
+        .filter(SessionRecord.last_activity_at >= cutoff)
+        .order_by(SessionRecord.last_activity_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": record.id,
+            "device": _device_label(record.user_agent),
+            "network": _approximate_network(record.ip_address),
+            "created_at": record.created_at.isoformat(),
+            "last_activity_at": record.last_activity_at.isoformat(),
+            "is_current": current is not None and record.id == current.id,
+        }
+        for record in records
+    ]
+
+
+def revoke_other_session(user: User, record_id: int) -> str:
+    """Revoke an owned non-current session and return a stable result code."""
+    record = SessionRecord.query.filter_by(id=record_id, user_id=user.id).first()
+    if record is None or record.is_revoked:
+        return "not_found"
+    current = current_session_record()
+    if current is not None and record.id == current.id:
+        return "current_session"
+    record.is_revoked = True
+    record.revoked_at = _utcnow()
+    record.revocation_reason = "revoked_by_user"
+    db.session.commit()
+    return "revoked"
+
+
+def revoke_all_other_sessions(user: User) -> int:
+    """Revoke every active session for *user* except this browser."""
+    current = current_session_record()
+    cutoff = _utcnow() - current_app.permanent_session_lifetime
+    query = SessionRecord.query.filter_by(user_id=user.id, is_revoked=False).filter(
+        SessionRecord.last_activity_at >= cutoff
+    )
+    if current is not None:
+        query = query.filter(SessionRecord.id != current.id)
+    records = query.all()
+    now = _utcnow()
+    for record in records:
+        record.is_revoked = True
+        record.revoked_at = now
+        record.revocation_reason = "revoked_by_user"
+    if records:
+        db.session.commit()
+    return len(records)
 
 
 def create_session(user: User) -> SessionRecord:

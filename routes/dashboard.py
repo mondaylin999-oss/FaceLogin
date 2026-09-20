@@ -21,7 +21,7 @@ from flask import (
 )
 from flask_login import current_user, login_required
 
-from services import auth_service, login_service
+from services import auth_service, login_service, session_service
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +92,42 @@ def profile():
             if face.is_active
         ],
     )
+
+
+@bp.get("/sessions")
+@login_required
+def sessions():
+    """Show this account's active browsers with minimized metadata."""
+    return render_template(
+        "sessions.html",
+        sessions=session_service.active_sessions_for_user(current_user),
+    )
+
+
+@bp.post("/sessions/<int:record_id>/revoke")
+@login_required
+def revoke_session(record_id: int):
+    """Revoke one owned session, never the browser making the request."""
+    result = session_service.revoke_other_session(current_user, record_id)
+    if result == "revoked":
+        flash("That session has been signed out.", "success")
+    elif result == "current_session":
+        flash("Use Sign out to end your current session.", "warning")
+    else:
+        flash("That session was not found or was already revoked.", "warning")
+    return redirect(url_for("dashboard.sessions"))
+
+
+@bp.post("/sessions/revoke-others")
+@login_required
+def revoke_other_sessions():
+    """Revoke every owned session except the current browser."""
+    count = session_service.revoke_all_other_sessions(current_user)
+    if count:
+        flash(f"Signed out {count} other session{'s' if count != 1 else ''}.", "success")
+    else:
+        flash("There are no other active sessions.", "info")
+    return redirect(url_for("dashboard.sessions"))
 
 
 @bp.route("/profile/password", methods=["POST"])

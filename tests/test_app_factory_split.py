@@ -3,6 +3,7 @@ import pytest
 from app_factory.configuration import validate_app_config
 from app_factory.environment import detect_environment_capabilities
 from app_factory.factory import create_app
+from app_factory.features import resolve_feature_flags
 
 
 class DummyClock:
@@ -101,3 +102,33 @@ def test_detect_environment_capabilities_reports_runtime_limits():
 
     app = create_app("testing")
     assert app.extensions["facelogin.environment"].platform == "local"
+
+
+def test_resolve_feature_flags_respects_runtime_capabilities():
+    flags = resolve_feature_flags(
+        {
+            "FEATURE_FACE_LOGIN_ENABLED": True,
+            "FEATURE_FACE_ENROLLMENT_ENABLED": True,
+            "FEATURE_PASSWORD_LOGIN_ENABLED": True,
+            "FEATURE_LIVENESS_ENABLED": True,
+            "FEATURE_IMAGE_RETENTION_ENABLED": True,
+            "FEATURE_EXPERIMENTAL_ENABLED": True,
+            "LIVENESS_ENABLED": True,
+            "STORE_FACE_IMAGES": True,
+        },
+        capabilities={
+            "platform": "vercel",
+            "supports_persistent_filesystem": False,
+            "supports_file_writes": False,
+            "supports_temp_files": True,
+        },
+    )
+
+    assert flags.face_login is True
+    assert flags.face_enrollment is True
+    assert flags.password_login is True
+    assert flags.liveness is True
+    assert flags.image_retention is False
+    assert flags.experimental is False
+    assert flags.to_dict()["image_retention"] is False
+    assert flags.to_dict()["experimental"] is False

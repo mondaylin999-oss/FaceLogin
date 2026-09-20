@@ -14,6 +14,7 @@ from app_factory.configuration import (
 )
 from app_factory.dependencies import AppDependencies
 from app_factory.environment import detect_environment_capabilities
+from app_factory.features import resolve_feature_flags
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
@@ -46,6 +47,10 @@ def create_app(
     app_capabilities = detect_environment_capabilities(app.config, app_name=app.name)
     app.extensions["facelogin.environment"] = app_capabilities
     app.config["ENVIRONMENT_CAPABILITIES"] = app_capabilities.to_dict()
+
+    feature_flags = resolve_feature_flags(app.config, app_capabilities.to_dict())
+    app.extensions["facelogin.features"] = feature_flags
+    app.config["FEATURE_FLAGS"] = feature_flags.to_dict()
 
     validate_secret_key(app)
     validate_app_config(app)

@@ -24,6 +24,8 @@ from flask_login import current_user, login_required, logout_user
 from extensions import limiter
 from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
+from services.health_service import get_health_status
+from utils.responses import ok
 from utils.security import is_safe_redirect_target
 
 logger = logging.getLogger(__name__)
@@ -156,3 +158,13 @@ def logout_get():
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
     return redirect(url_for("auth.login"))
+
+
+@bp.route("/api/health", methods=["GET"])
+def health():
+    """Return coarse-grained readiness for app, database, model, and storage."""
+    status = get_health_status(current_app)
+    payload = status.to_dict()
+    payload["success"] = status.ok
+    message = "Application is healthy." if status.ok else "Application is not ready."
+    return ok(message, **payload)

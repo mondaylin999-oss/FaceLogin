@@ -204,3 +204,19 @@ def test_architecture_doc_documents_backend_boundaries():
         "Services do not import routes",
     ):
         assert marker in text
+
+
+def test_health_route_exposes_runtime_readiness():
+    app = create_app("testing")
+    client = app.test_client()
+
+    response = client.get("/api/health")
+    payload = response.get_json()
+
+    assert response.status_code == 200
+    assert payload["success"] is True
+    assert payload["ok"] is True
+    assert payload["app"] is True
+    assert "database" in payload
+    assert "model" in payload
+    assert "storage" in payload

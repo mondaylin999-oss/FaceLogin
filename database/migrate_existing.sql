@@ -166,13 +166,34 @@ CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_id ON passkey_credentials
 CREATE INDEX IF NOT EXISTS ix_passkey_credentials_rp_id ON passkey_credentials (rp_id);
 CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_rp ON passkey_credentials (user_id, rp_id);
 
+-- ---------------------------------------------------------------------------
+-- 5. Revocable active sessions
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS session_records (
+    id BIGSERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_address VARCHAR(64),
+    user_agent VARCHAR(255),
+    is_revoked BOOLEAN NOT NULL DEFAULT FALSE,
+    revoked_at TIMESTAMPTZ,
+    revocation_reason VARCHAR(80)
+);
+CREATE INDEX IF NOT EXISTS ix_session_records_user_id ON session_records (user_id);
+CREATE INDEX IF NOT EXISTS ix_session_records_token_hash ON session_records (token_hash);
+CREATE INDEX IF NOT EXISTS ix_session_records_last_activity_at ON session_records (last_activity_at);
+CREATE INDEX IF NOT EXISTS ix_session_records_is_revoked ON session_records (is_revoked);
+CREATE INDEX IF NOT EXISTS ix_session_records_user_active ON session_records (user_id, is_revoked);
+
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
 CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
 
 
 -- ---------------------------------------------------------------------------
--- 5. Foreign keys -- make deletion cascade
+-- 6. Foreign keys -- make deletion cascade
 --
 --    The original schema very likely declared plain foreign keys with no
 --    ON DELETE action, which means deleting a user would fail (or, worse,
@@ -224,10 +245,11 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
 UNION ALL SELECT 'face_data',  COUNT(*) FROM face_data
 UNION ALL SELECT 'login_logs', COUNT(*) FROM login_logs
-UNION ALL SELECT 'passkey_credentials', COUNT(*) FROM passkey_credentials;
+UNION ALL SELECT 'passkey_credentials', COUNT(*) FROM passkey_credentials
+UNION ALL SELECT 'session_records', COUNT(*) FROM session_records;

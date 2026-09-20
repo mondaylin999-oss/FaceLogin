@@ -11,7 +11,7 @@ from webauthn.helpers import bytes_to_base64url
 
 from extensions import limiter
 from models.login_log import LoginMethod
-from services import auth_service, login_service, passkey_service
+from services import auth_service, login_service, passkey_service, session_service
 from utils.responses import fail, ok
 
 bp = Blueprint("passkey", __name__)
@@ -140,6 +140,7 @@ def login_complete():
 
     login_user(user, remember=False)
     session.permanent = True
+    session_service.create_session(user)
     login_service.record_login(user, LoginMethod.PASSKEY, detail=f"credential:{item.id}")
     return ok(
         f"Welcome back, {user.username}.",

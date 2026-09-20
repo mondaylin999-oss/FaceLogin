@@ -90,6 +90,8 @@ class BaseConfig:
     REMEMBER_COOKIE_HTTPONLY: bool = True
     REMEMBER_COOKIE_SAMESITE: str = "Lax"
     PERMANENT_SESSION_LIFETIME_MINUTES: int = _env_int("SESSION_LIFETIME_MINUTES", 60)
+    #: Limit database writes while still keeping recent activity useful.
+    SESSION_ACTIVITY_UPDATE_SECONDS: int = _env_int("SESSION_ACTIVITY_UPDATE_SECONDS", 60)
 
     # -- CSRF (Flask-WTF) --------------------------------------------------
     WTF_CSRF_ENABLED: bool = True

@@ -27,7 +27,7 @@ from flask_login import current_user, login_required, login_user
 
 from extensions import limiter
 from models.login_log import LoginMethod
-from services import identity_service, liveness, login_service
+from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
 from services.liveness import challenge_store
 from utils.responses import fail, ok
@@ -355,6 +355,7 @@ def _finish_face_login(probes: list, final_probe):
 
     login_user(user, remember=False)
     session.permanent = True
+    session_service.create_session(user)
     login_service.record_login(user, LoginMethod.FACE)
     logger.info(
         "Face sign-in succeeded for user_id=%s (distance=%.4f)",

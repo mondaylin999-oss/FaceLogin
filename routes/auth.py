@@ -23,7 +23,7 @@ from flask_login import current_user, login_required, login_user, logout_user
 
 from extensions import limiter
 from models.login_log import LoginMethod
-from services import auth_service, login_service
+from services import auth_service, login_service, session_service
 from utils.security import is_safe_redirect_target
 
 logger = logging.getLogger(__name__)
@@ -72,6 +72,7 @@ def register():
     assert result.user is not None
     login_user(result.user, remember=False)
     session.permanent = True
+    session_service.create_session(result.user)
     login_service.record_login(result.user, LoginMethod.PASSWORD, detail="registration")
 
     flash("Welcome to FaceLogin. Let's set up face sign-in.", "success")
@@ -130,6 +131,7 @@ def _handle_password_login(template: str):
     assert result.user is not None
     login_user(result.user, remember=False)
     session.permanent = True
+    session_service.create_session(result.user)
     login_service.record_login(result.user, LoginMethod.PASSWORD)
 
     flash(f"Welcome back, {result.user.username}.", "success")
@@ -144,6 +146,7 @@ def _handle_password_login(template: str):
 def logout():
     """End the session. POST only, so a stray link cannot sign anyone out."""
     user_id = current_user.get_id()
+    session_service.revoke_current_session("logout")
     logout_user()
     session.clear()
     logger.info("Signed out user_id=%s", user_id)

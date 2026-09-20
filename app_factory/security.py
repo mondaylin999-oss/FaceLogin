@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from flask import Flask, current_app, jsonify, render_template, request
+from flask import Flask, current_app, jsonify, render_template, request, session
+from flask_login import current_user, logout_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
@@ -25,6 +26,16 @@ def register_request_hooks(app: Flask) -> None:
     @app.before_request
     def _assign_csp_nonce() -> None:
         request.csp_nonce = generate_csp_nonce()  # type: ignore[attr-defined]
+
+    @app.before_request
+    def _validate_database_session() -> None:
+        if not current_user.is_authenticated:
+            return
+        from services import session_service
+
+        if not session_service.validate_and_touch(current_user):
+            logout_user()
+            session.clear()
 
     @app.context_processor
     def _template_globals() -> dict:

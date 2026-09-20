@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
+from models.session_record import SessionRecord
 from models.user import User
 from utils.transactions import transactional
 
@@ -23,7 +24,7 @@ def test_database_connection_works(db):
 
 def test_expected_tables_exist(db):
     tables = set(inspect(db.engine).get_table_names())
-    assert {"users", "face_data", "login_logs", "passkey_credentials"} <= tables
+    assert {"users", "face_data", "login_logs", "passkey_credentials", "session_records"} <= tables
 
 
 def test_transactional_commits_and_rolls_back(db, caplog):
@@ -58,6 +59,10 @@ def test_indexes_exist_on_hot_columns(db):
     log_indexes = index_columns("login_logs")
     assert any(cols and cols[0] == "user_id" for cols in log_indexes)
     assert any(cols and "login_time" in cols for cols in log_indexes)
+
+    session_indexes = index_columns("session_records")
+    assert any(cols and cols[0] == "user_id" for cols in session_indexes)
+    assert any(cols and "token_hash" in cols for cols in session_indexes)
 
 
 # --- 2. Users -----------------------------------------------------------
@@ -147,16 +152,19 @@ def test_deleting_a_user_removes_faces_and_logs(db, make_user):
     row.set_embedding(np.ones(512, dtype=np.float32) / np.sqrt(512))
     db.session.add(row)
     db.session.add(LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD))
+    db.session.add(SessionRecord(user_id=user.id, token_hash="a" * 64))
     db.session.commit()
 
     assert FaceData.query.count() == 1
     assert LoginLog.query.count() == 1
+    assert SessionRecord.query.count() == 1
 
     db.session.delete(user)
     db.session.commit()
 
     assert FaceData.query.count() == 0
     assert LoginLog.query.count() == 0
+    assert SessionRecord.query.count() == 0
 
 
 def test_relationship_navigation(db, make_user):

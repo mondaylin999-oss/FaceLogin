@@ -65,6 +65,14 @@ class User(UserMixin, db.Model):
         passive_deletes=True,
         lazy="selectin",
     )
+    session_records = db.relationship(
+        "SessionRecord",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="dynamic",
+        order_by="SessionRecord.created_at.desc()",
+    )
 
     __table_args__ = (
         db.Index("ix_users_username_lower", db.func.lower(username), unique=True),

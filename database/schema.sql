@@ -131,19 +131,42 @@ CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
 CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
 
+-- ---------------------------------------------------------------------------
+-- 4. session_records -- revocable active browser sessions
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS session_records (
+    id                BIGSERIAL    PRIMARY KEY,
+    user_id           INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash        VARCHAR(64)  NOT NULL UNIQUE,
+    created_at        TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    last_activity_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    ip_address        VARCHAR(64),
+    user_agent        VARCHAR(255),
+    is_revoked        BOOLEAN      NOT NULL DEFAULT FALSE,
+    revoked_at        TIMESTAMPTZ,
+    revocation_reason VARCHAR(80)
+);
+
+COMMENT ON TABLE session_records IS 'Revocable login sessions; token_hash is SHA-256, never the browser token.';
+CREATE INDEX IF NOT EXISTS ix_session_records_user_id ON session_records (user_id);
+CREATE INDEX IF NOT EXISTS ix_session_records_token_hash ON session_records (token_hash);
+CREATE INDEX IF NOT EXISTS ix_session_records_last_activity_at ON session_records (last_activity_at);
+CREATE INDEX IF NOT EXISTS ix_session_records_is_revoked ON session_records (is_revoked);
+CREATE INDEX IF NOT EXISTS ix_session_records_user_active ON session_records (user_id, is_revoked);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- Verification -- the output should include the four application tables.
+-- Verification -- the output should include the five application tables.
 -- ---------------------------------------------------------------------------
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
 ORDER BY tablename, indexname;

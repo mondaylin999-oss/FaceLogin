@@ -21,4 +21,5 @@ __all__ = [
     "liveness",
     "login_service",
     "passkey_service",
+    "session_service",
 ]

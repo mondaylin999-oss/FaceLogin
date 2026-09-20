@@ -106,6 +106,15 @@ class BaseConfig:
     )
     RATELIMIT_REGISTER: str = os.environ.get("RATELIMIT_REGISTER", "5 per minute; 30 per hour")
 
+    # -- WebAuthn passkeys -------------------------------------------------
+    WEBAUTHN_RP_NAME: str = os.environ.get("WEBAUTHN_RP_NAME", "FaceLogin")
+    #: Leave blank to use the current request host. Set this to the canonical
+    #: hostname in production if the app is served through multiple aliases.
+    WEBAUTHN_RP_ID: str = os.environ.get("WEBAUTHN_RP_ID", "")
+    #: Comma-separated HTTPS origins accepted during verification.
+    WEBAUTHN_ORIGINS: str = os.environ.get("WEBAUTHN_ORIGINS", "")
+    WEBAUTHN_TIMEOUT_MS: int = _env_int("WEBAUTHN_TIMEOUT_MS", 60000)
+
     # -- Face recognition --------------------------------------------------
     #: Cosine DISTANCE threshold.  distance = 1 - cosine_similarity, so it runs
     #: from 0.0 (identical) to 2.0 (opposite).  A candidate is only accepted

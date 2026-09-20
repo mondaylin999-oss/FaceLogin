@@ -1,9 +1,10 @@
 # FaceLogin — sign in with your face
 
 
-FaceLogin is a website you sign in to by looking at your camera. If the camera
-does not recognise you — bad light, a new pair of glasses, a laptop with no
-webcam — you type your password instead. Your password always works.
+FaceLogin is a website you sign in to with your face, a WebAuthn passkey, or a
+password. Passkeys work with Windows Hello, Touch ID, Face ID, Android device
+unlock, password-manager passkeys, and FIDO2 security keys. Your password
+remains available as a recovery method.
 
 ```
                   ┌──────────────────────┐
@@ -12,7 +13,7 @@ webcam — you type your password instead. Your password always works.
                              │
               ┌──────────────┴──────────────┐
               │                             │
-       Sign in with face             Sign in with password
+       Sign in with face          Passkey or password
               │                             │
      look at the camera              username + password
               │                             │
@@ -60,6 +61,11 @@ You need two things:
 > remember, or write it down somewhere safe.
 
 Once the account exists you are taken straight to face registration.
+
+After signing in, open **Profile → Passkeys** to add one or more passkeys.
+Passkey registration and login require HTTPS in production; `localhost` is
+also accepted by browsers for development. The server stores only the public
+credential and replay counter. The private key never leaves your device.
 
 ---
 

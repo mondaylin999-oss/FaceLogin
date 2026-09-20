@@ -10,6 +10,8 @@
             with <span class="badge badge-face">face recognition</span>
         {% elif current_method == 'password' %}
             with your <span class="badge badge-password">password</span>
+        {% elif current_method == 'passkey' %}
+            with a <span class="badge badge-passkey">passkey</span>
         {% else %}
             successfully
         {% endif %}
@@ -42,7 +44,7 @@
         <div class="stat">
             <span class="stat-label">By face</span>
             <span class="stat-value num">{{ stats.face }}</span>
-            <span class="stat-note">{{ stats.password }} by password</span>
+            <span class="stat-note">{{ stats.password }} password · {{ stats.passkey }} passkey</span>
         </div>
     </div>
     <div class="card">
@@ -76,7 +78,7 @@
             <dd>
                 {% if last_login %}
                     <time data-iso="{{ last_login.login_time.isoformat() }}">{{ last_login.login_time.strftime('%Y-%m-%d %H:%M') }} UTC</time>
-                    <span class="badge badge-{{ 'face' if last_login.login_method == 'face' else 'password' }}">{{ last_login.login_method }}</span>
+                    <span class="badge badge-{{ last_login.login_method }}">{{ last_login.login_method }}</span>
                 {% else %}
                     <span class="text-muted">This is your first sign-in.</span>
                 {% endif %}
@@ -122,8 +124,8 @@
                                 <time data-iso="{{ entry.login_time.isoformat() }}">{{ entry.login_time.strftime('%Y-%m-%d %H:%M:%S') }} UTC</time>
                             </td>
                             <td>
-                                <span class="badge badge-{{ 'face' if entry.login_method == 'face' else 'password' }}">
-                                    {{ 'Face' if entry.login_method == 'face' else 'Password' }}
+                                <span class="badge badge-{{ entry.login_method }}">
+                                    {{ entry.login_method|capitalize }}
                                 </span>
                             </td>
                         </tr>

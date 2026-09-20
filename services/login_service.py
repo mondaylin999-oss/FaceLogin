@@ -110,11 +110,14 @@ def login_statistics(user: User) -> dict:
     base = LoginLog.query.filter(LoginLog.user_id == user.id, LoginLog.success.is_(True))
     total = base.count()
     by_face = base.filter(LoginLog.login_method == LoginMethod.FACE).count()
+    by_password = base.filter(LoginLog.login_method == LoginMethod.PASSWORD).count()
+    by_passkey = base.filter(LoginLog.login_method == LoginMethod.PASSKEY).count()
     since = datetime.now(timezone.utc) - timedelta(days=30)
     return {
         "total": total,
         "face": by_face,
-        "password": total - by_face,
+        "password": by_password,
+        "passkey": by_passkey,
         "last_30_days": base.filter(LoginLog.login_time >= since).count(),
         "failed_last_7_days": LoginLog.query.filter(
             LoginLog.user_id == user.id,

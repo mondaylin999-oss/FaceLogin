@@ -23,7 +23,7 @@ def test_database_connection_works(db):
 
 def test_expected_tables_exist(db):
     tables = set(inspect(db.engine).get_table_names())
-    assert {"users", "face_data", "login_logs"} <= tables
+    assert {"users", "face_data", "login_logs", "passkey_credentials"} <= tables
 
 
 def test_transactional_commits_and_rolls_back(db, caplog):

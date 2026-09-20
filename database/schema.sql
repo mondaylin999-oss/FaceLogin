@@ -43,6 +43,29 @@ CREATE INDEX IF NOT EXISTS ix_users_username ON users (username);
 -- ...and "Alice" must not be able to register alongside "alice".
 CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username_lower ON users (LOWER(username));
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS webauthn_user_handle BYTEA;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_webauthn_user_handle
+    ON users (webauthn_user_handle)
+    WHERE webauthn_user_handle IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS passkey_credentials (
+    id             SERIAL       PRIMARY KEY,
+    user_id        INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id  BYTEA        NOT NULL UNIQUE,
+    public_key     BYTEA        NOT NULL,
+    sign_count     BIGINT       NOT NULL DEFAULT 0,
+    rp_id          VARCHAR(255) NOT NULL,
+    name           VARCHAR(80)  NOT NULL DEFAULT 'Passkey',
+    transports     VARCHAR(255),
+    device_type    VARCHAR(32),
+    backed_up      BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    last_used_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_id ON passkey_credentials (user_id);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_rp_id ON passkey_credentials (rp_id);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_rp ON passkey_credentials (user_id, rp_id);
+
 
 -- ---------------------------------------------------------------------------
 -- 2. face_data -- one row per enrolled face sample
@@ -98,7 +121,7 @@ CREATE TABLE IF NOT EXISTS login_logs (
     CONSTRAINT fk_login_logs_user
         FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT ck_login_logs_method
-        CHECK (login_method IN ('face', 'password'))
+        CHECK (login_method IN ('face', 'password', 'passkey'))
 );
 
 COMMENT ON TABLE  login_logs        IS 'One row per authentication attempt. Contains no credentials and no biometric data.';
@@ -111,16 +134,16 @@ CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, logi
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- Verification -- the output should list 3 tables and 10 indexes.
+-- Verification -- the output should include the four application tables.
 -- ---------------------------------------------------------------------------
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
 ORDER BY tablename, indexname;

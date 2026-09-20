@@ -128,6 +128,55 @@
 </div>
 
 <!-- -------------------------------------------------------------------- -->
+<div class="card mt-4" id="passkey-profile">
+    <div class="card-head"><h2>Passkeys</h2></div>
+    <p>
+        Passkeys let you sign in with your device unlock, fingerprint, face unlock,
+        or security key. FaceLogin stores only a public key; your private key stays
+        on your device or passkey provider.
+    </p>
+
+    {% if passkeys %}
+        <div class="table-wrap mb-4">
+            <table>
+                <caption class="visually-hidden">Your registered passkeys</caption>
+                <thead><tr><th scope="col">Name</th><th scope="col">Added</th><th scope="col">Last used</th><th scope="col">Action</th></tr></thead>
+                <tbody>
+                {% for passkey in passkeys %}
+                    <tr>
+                        <td>{{ passkey.name }}</td>
+                        <td><time data-iso="{{ passkey.created_at }}">{{ passkey.created_at }}</time></td>
+                        <td>{% if passkey.last_used_at %}<time data-iso="{{ passkey.last_used_at }}">{{ passkey.last_used_at }}</time>{% else %}Never{% endif %}</td>
+                        <td>
+                            <button type="button" class="btn btn-danger btn-sm"
+                                    data-passkey-delete-url="{{ url_for('passkey.delete_passkey', credential_id=passkey.id) }}">
+                                Delete
+                            </button>
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="text-muted">No passkeys are registered yet.</p>
+    {% endif %}
+
+    <div class="field">
+        <label for="passkey-name">Passkey name</label>
+        <input type="text" id="passkey-name" value="My passkey" maxlength="80"
+               autocomplete="off" aria-describedby="passkey-name-hint">
+        <p class="hint" id="passkey-name-hint">For example: Windows Hello or phone.</p>
+    </div>
+    <button type="button" class="btn btn-primary" id="btn-passkey-register"
+            data-options-url="{{ url_for('passkey.register_options') }}"
+            data-complete-url="{{ url_for('passkey.register_complete') }}">
+        Add a passkey
+    </button>
+    <p class="status-line mt-4" id="passkey-status" role="status" aria-live="polite"></p>
+</div>
+
+<!-- -------------------------------------------------------------------- -->
 <div class="card mt-4">
     <div class="card-head"><h2>Change password</h2></div>
     <form method="post" action="{{ url_for('dashboard.change_password') }}" novalidate>
@@ -159,7 +208,8 @@
     <div class="card-head"><h2>Your data</h2></div>
     <p>
         FaceLogin stores your username, a one-way hash of your password, your face
-        embeddings, and a record of each sign-in (time, method, IP address and browser).
+        embeddings, registered passkey public keys, and a record of each sign-in
+        (time, method, IP address and browser).
         It does not store your password, and it does not store photographs of you
         {%- if config.STORE_FACE_IMAGES %} unless the administrator has enabled audit
         images, which is the case on this installation{%- endif %}.
@@ -170,4 +220,5 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/profile.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/passkey.js') }}" nonce="{{ csp_nonce }}"></script>
 {% endblock %}

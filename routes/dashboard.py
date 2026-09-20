@@ -85,6 +85,7 @@ def profile():
         face_registered=current_user.has_face,
         face_samples=current_user.active_face_count,
         stats=login_service.login_statistics(current_user),
+        passkeys=[item.to_safe_dict() for item in current_user.passkeys],
         face_details=[
             face.to_safe_dict()
             for face in sorted(current_user.faces, key=lambda f: f.sample_index)

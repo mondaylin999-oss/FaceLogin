@@ -7,6 +7,7 @@ which is what makes ``db.create_all()`` and Alembic autogeneration see them.
 from extensions import db
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
+from models.passkey_credential import PasskeyCredential
 from models.user import User
 
-__all__ = ["db", "User", "FaceData", "LoginLog", "LoginMethod"]
+__all__ = ["db", "User", "FaceData", "PasskeyCredential", "LoginLog", "LoginMethod"]

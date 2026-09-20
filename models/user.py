@@ -37,6 +37,9 @@ class User(UserMixin, db.Model):
     # Column, not the UserMixin property: a disabled account can never sign in
     # by face or by password, but its history is preserved.
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    # Stable opaque WebAuthn user handle. It is created on first passkey setup
+    # and contains no username or other identifying information.
+    webauthn_user_handle = db.Column(db.LargeBinary(64), nullable=True, unique=True)
 
     # -- Relationships -----------------------------------------------------
     # Deleting a user removes their biometric data and their history with them.
@@ -54,6 +57,13 @@ class User(UserMixin, db.Model):
         passive_deletes=True,
         lazy="dynamic",
         order_by="LoginLog.login_time.desc()",
+    )
+    passkeys = db.relationship(
+        "PasskeyCredential",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
     )
 
     __table_args__ = (
@@ -105,6 +115,7 @@ class User(UserMixin, db.Model):
             "is_active": self.is_active,
             "face_registered": self.has_face,
             "face_samples": self.active_face_count,
+            "passkey_count": len(self.passkeys),
         }
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid

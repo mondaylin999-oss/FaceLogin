@@ -41,10 +41,17 @@
 
         <dt>Your sign-ins</dt>
         <dd>
-            For each attempt: the time, whether it used your face or your password, whether
+            For each attempt: the time, whether it used your face, passkey, or password, whether
             it succeeded, the IP address the request came from, and your browser's
             user-agent string. This is what makes the “Login history” page useful when you
             need to check whether somebody else has been trying to get in.
+        </dd>
+
+        <dt>Your passkeys</dt>
+        <dd>
+            The server stores a credential identifier, public key, device label, and replay
+            counter. Your private key and device-unlock biometric never leave your device or
+            passkey provider. You can remove registered passkeys from your profile.
         </dd>
     </dl>
 </div>

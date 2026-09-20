@@ -8,7 +8,7 @@
         <div class="auth-head">
             <div class="auth-logo" aria-hidden="true">◉</div>
             <h1>Welcome back</h1>
-            <p>Sign in with your face, or use your password.</p>
+            <p>Sign in with your face, a passkey, or your password.</p>
         </div>
 
         {% include "_flashes.html" %}
@@ -17,6 +17,15 @@
            href="{{ url_for('face.face_login', next=next) }}">
             <span aria-hidden="true">◉</span> Sign in with face
         </a>
+
+        <button type="button" class="btn btn-secondary btn-lg btn-block mt-4"
+                id="btn-passkey-login"
+                data-options-url="{{ url_for('passkey.login_options') }}"
+                data-complete-url="{{ url_for('passkey.login_complete') }}"
+                data-next="{{ next or '' }}">
+            Sign in with a passkey
+        </button>
+        <p class="status-line" id="passkey-login-status" role="status" aria-live="polite"></p>
 
         <div class="or-split">or use your password</div>
 
@@ -45,4 +54,8 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/passkey.js') }}" nonce="{{ csp_nonce }}"></script>
 {% endblock %}

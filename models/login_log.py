@@ -16,8 +16,9 @@ class LoginMethod:
 
     FACE = "face"
     PASSWORD = "password"
+    PASSKEY = "passkey"
 
-    ALL = (FACE, PASSWORD)
+    ALL = (FACE, PASSWORD, PASSKEY)
 
 
 class LoginLog(db.Model):
@@ -57,7 +58,7 @@ class LoginLog(db.Model):
     __table_args__ = (
         db.Index("ix_login_logs_user_time", "user_id", "login_time"),
         db.CheckConstraint(
-            "login_method IN ('face', 'password')", name="ck_login_logs_method"
+            "login_method IN ('face', 'password', 'passkey')", name="ck_login_logs_method"
         ),
     )
 

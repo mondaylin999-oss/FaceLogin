@@ -127,14 +127,13 @@ BEGIN
     SELECT string_agg(DISTINCT login_method, ', ')
       INTO bad_values
       FROM login_logs
-     WHERE login_method NOT IN ('face', 'password');
+     WHERE login_method NOT IN ('face', 'password', 'passkey');
 
     IF bad_values IS NULL THEN
-        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_login_logs_method') THEN
-            ALTER TABLE login_logs
-                ADD CONSTRAINT ck_login_logs_method
-                CHECK (login_method IN ('face', 'password'));
-        END IF;
+        ALTER TABLE login_logs DROP CONSTRAINT IF EXISTS ck_login_logs_method;
+        ALTER TABLE login_logs
+            ADD CONSTRAINT ck_login_logs_method
+            CHECK (login_method IN ('face', 'password', 'passkey'));
     ELSE
         RAISE WARNING
             'Skipped ck_login_logs_method: login_logs still contains these methods: %. '
@@ -142,13 +141,38 @@ BEGIN
     END IF;
 END $$;
 
+-- ---------------------------------------------------------------------------
+-- 4. WebAuthn passkeys
+-- ---------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS webauthn_user_handle BYTEA;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_users_webauthn_user_handle
+    ON users (webauthn_user_handle) WHERE webauthn_user_handle IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS passkey_credentials (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id BYTEA NOT NULL UNIQUE,
+    public_key BYTEA NOT NULL,
+    sign_count BIGINT NOT NULL DEFAULT 0,
+    rp_id VARCHAR(255) NOT NULL,
+    name VARCHAR(80) NOT NULL DEFAULT 'Passkey',
+    transports VARCHAR(255),
+    device_type VARCHAR(32),
+    backed_up BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    last_used_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_id ON passkey_credentials (user_id);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_rp_id ON passkey_credentials (rp_id);
+CREATE INDEX IF NOT EXISTS ix_passkey_credentials_user_rp ON passkey_credentials (user_id, rp_id);
+
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
 CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
 
 
 -- ---------------------------------------------------------------------------
--- 4. Foreign keys -- make deletion cascade
+-- 5. Foreign keys -- make deletion cascade
 --
 --    The original schema very likely declared plain foreign keys with no
 --    ON DELETE action, which means deleting a user would fail (or, worse,
@@ -200,9 +224,10 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
 UNION ALL SELECT 'face_data',  COUNT(*) FROM face_data
-UNION ALL SELECT 'login_logs', COUNT(*) FROM login_logs;
+UNION ALL SELECT 'login_logs', COUNT(*) FROM login_logs
+UNION ALL SELECT 'passkey_credentials', COUNT(*) FROM passkey_credentials;

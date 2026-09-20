@@ -1,6 +1,7 @@
 import pytest
 
 from app_factory.configuration import validate_app_config
+from app_factory.environment import detect_environment_capabilities
 from app_factory.factory import create_app
 
 
@@ -77,3 +78,26 @@ def test_validate_app_config_rejects_invalid_production_settings():
 
     with pytest.raises(ValueError, match="DATABASE_URL|SESSION_COOKIE_SECURE|TRUSTED_PROXY_COUNT|FACE_DISTANCE_THRESHOLD|RATELIMIT_LOGIN|INSIGHTFACE_ROOT"):
         validate_app_config(app)
+
+
+def test_detect_environment_capabilities_reports_runtime_limits():
+    capabilities = detect_environment_capabilities(
+        env={
+            "VERCEL": "1",
+            "PYTEST_CURRENT_TEST": "pytest:test",
+        },
+        app_name="app",
+    )
+
+    assert capabilities.platform == "vercel"
+    assert capabilities.is_serverless is True
+    assert capabilities.is_testing is True
+    assert capabilities.supports_persistent_filesystem is False
+    assert capabilities.supports_file_writes is False
+    assert capabilities.supports_temp_files is True
+    assert capabilities.supports_network is True
+    assert hasattr(capabilities, "to_dict")
+    assert capabilities.to_dict()["platform"] == "vercel"
+
+    app = create_app("testing")
+    assert app.extensions["facelogin.environment"].platform == "local"

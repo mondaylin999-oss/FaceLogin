@@ -15,6 +15,7 @@ from app_factory.configuration import (
 from app_factory.dependencies import AppDependencies
 from app_factory.environment import detect_environment_capabilities
 from app_factory.features import resolve_feature_flags
+from app_factory.runtime import resolve_runtime_context
 from app_factory.version import get_app_version_metadata
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
@@ -45,17 +46,15 @@ def create_app(
     app_dependencies.apply_to_config(app.config)
     app.extensions["facelogin.dependencies"] = app_dependencies
 
-    app_capabilities = detect_environment_capabilities(app.config, app_name=app.name)
-    app.extensions["facelogin.environment"] = app_capabilities
-    app.config["ENVIRONMENT_CAPABILITIES"] = app_capabilities.to_dict()
+    runtime = resolve_runtime_context(app.config, app.config, app.name)
+    app.extensions["facelogin.runtime"] = runtime
+    app.extensions["facelogin.environment"] = runtime.capabilities
+    app.extensions["facelogin.features"] = runtime.feature_flags
+    app.extensions["facelogin.version"] = runtime.version
 
-    feature_flags = resolve_feature_flags(app.config, app_capabilities.to_dict())
-    app.extensions["facelogin.features"] = feature_flags
-    app.config["FEATURE_FLAGS"] = feature_flags.to_dict()
-
-    app_version = get_app_version_metadata(app.config)
-    app.extensions["facelogin.version"] = app_version
-    app.config["APP_VERSION_METADATA"] = app_version.to_dict()
+    app.config["ENVIRONMENT_CAPABILITIES"] = runtime.capabilities.to_dict()
+    app.config["FEATURE_FLAGS"] = runtime.feature_flags.to_dict()
+    app.config["APP_VERSION_METADATA"] = runtime.version.to_dict()
 
     validate_secret_key(app)
     validate_app_config(app)

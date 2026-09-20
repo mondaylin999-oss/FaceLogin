@@ -4,6 +4,7 @@ from app_factory.configuration import validate_app_config
 from app_factory.environment import detect_environment_capabilities
 from app_factory.factory import create_app
 from app_factory.features import resolve_feature_flags
+from app_factory.runtime import resolve_runtime_context
 from app_factory.version import get_app_version_metadata
 from services.health_service import get_health_status
 
@@ -171,3 +172,19 @@ def test_get_app_version_metadata_reports_build_context():
 
     app = create_app("testing")
     assert app.extensions["facelogin.version"].version.startswith("0.") or app.extensions["facelogin.version"].version
+
+
+def test_resolve_runtime_context_unifies_environment_feature_and_version_data():
+    runtime = resolve_runtime_context(
+        {"APP_VERSION": "9.9.9", "FEATURE_EXPERIMENTAL_ENABLED": True},
+        env={"VERCEL": "1", "PYTEST_CURRENT_TEST": "pytest:test"},
+        app_name="app",
+    )
+
+    assert runtime.capabilities.platform == "vercel"
+    assert runtime.feature_flags.experimental is False
+    assert runtime.version.version == "9.9.9"
+    assert runtime.to_dict()["platform"] == "vercel"
+
+    app = create_app("testing")
+    assert app.extensions["facelogin.runtime"].capabilities.platform == "local"

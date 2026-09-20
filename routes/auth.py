@@ -42,9 +42,7 @@ def _register_limit() -> str:
 def _after_login_target() -> str:
     """Where to send a user once they are signed in."""
     target = request.args.get("next") or request.form.get("next")
-    if target and is_safe_redirect_target(target):
-        return target
-    return url_for("dashboard.dashboard")
+    return auth_service.resolve_after_login_target(target)
 
 
 # ---------------------------------------------------------------------- #
@@ -118,7 +116,7 @@ def _handle_password_login(template: str):
     username = request.form.get("username", "")
     password = request.form.get("password", "")
 
-    result = auth_service.authenticate_password(username, password)
+    result = auth_service.process_password_login(username, password)
     if not result.ok:
         # The attempt is recorded against the account when we can identify it,
         # so a user can see failed attempts in their own history.

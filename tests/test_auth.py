@@ -246,6 +246,20 @@ def test_service_level_registration_rolls_back_on_duplicate(db, make_user):
     assert User.query.count() == 1
 
 
+def test_service_level_login_and_redirect_policy_are_domain_logic(make_user):
+    make_user("alice", PASSWORD)
+
+    result = auth_service.process_password_login("alice", PASSWORD)
+    assert result.ok is True
+    assert result.user is not None
+    assert result.user.username == "alice"
+
+    assert auth_service.resolve_after_login_target("/dashboard") == "/dashboard"
+    assert auth_service.resolve_after_login_target("https://evil.example/steal").endswith(
+        "/dashboard"
+    )
+
+
 # --- 7. Security headers ------------------------------------------------
 def test_security_headers_are_present(client):
     response = client.get("/login")

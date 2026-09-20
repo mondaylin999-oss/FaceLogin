@@ -103,6 +103,34 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     return AuthResult(True, user, "Signed in.", "ok")
 
 
+def process_password_login(username: str | None, password: str | None) -> AuthResult:
+    """Domain-level login decision. The HTTP layer translates it into a response."""
+    return authenticate_password(username, password)
+
+
+def resolve_after_login_target(raw_target: str | None, *, fallback_url: str = "/dashboard") -> str:
+    """Return a safe internal target for a post-login redirect."""
+    from urllib.parse import urlparse
+
+    from flask import has_request_context, url_for
+
+    from utils.security import is_safe_redirect_target
+
+    if not raw_target:
+        return fallback_url
+
+    if not has_request_context():
+        parsed = urlparse(raw_target)
+        if parsed.scheme in ("", "http", "https") and not parsed.netloc and not raw_target.startswith("//"):
+            return raw_target if raw_target.startswith("/") else fallback_url
+        return fallback_url
+
+    if is_safe_redirect_target(raw_target):
+        return raw_target
+
+    return url_for("dashboard.dashboard")
+
+
 def change_password(
     user: User, current_password: str, new_password: str, confirmation: str
 ) -> AuthResult:

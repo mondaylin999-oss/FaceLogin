@@ -1,3 +1,6 @@
+import pytest
+
+from app_factory.configuration import validate_app_config
 from app_factory.factory import create_app
 
 
@@ -51,3 +54,26 @@ def test_create_app_accepts_dependency_injections():
     assert app.extensions["facelogin.dependencies"].clock is deps["clock"]
     assert app.extensions["facelogin.dependencies"].random is deps["random"]
     assert app.extensions["facelogin.dependencies"].storage is deps["storage"]
+
+
+def test_validate_app_config_rejects_invalid_production_settings():
+    app = create_app(
+        "production",
+        overrides={
+            "SECRET_KEY": "very-secrets-long-enough",
+            "SESSION_COOKIE_SECURE": True,
+            "SQLALCHEMY_DATABASE_URI": "postgresql://postgres:postgres@localhost:5432/facelogin",
+        },
+    )
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI="not-a-database-url",
+        SESSION_COOKIE_SECURE=False,
+        TRUSTED_PROXY_COUNT=-1,
+        FACE_DISTANCE_THRESHOLD=2.5,
+        FACE_MATCH_MARGIN=-0.1,
+        RATELIMIT_LOGIN="bad rate value",
+        INSIGHTFACE_ROOT="/this/path/does/not/exist",
+    )
+
+    with pytest.raises(ValueError, match="DATABASE_URL|SESSION_COOKIE_SECURE|TRUSTED_PROXY_COUNT|FACE_DISTANCE_THRESHOLD|RATELIMIT_LOGIN|INSIGHTFACE_ROOT"):
+        validate_app_config(app)

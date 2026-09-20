@@ -6,7 +6,12 @@ from flask import Flask
 
 from config import get_config
 from app_factory.cli import register_cli
-from app_factory.configuration import configure_sessions, safe_db_label, validate_secret_key
+from app_factory.configuration import (
+    configure_sessions,
+    safe_db_label,
+    validate_app_config,
+    validate_secret_key,
+)
 from app_factory.dependencies import AppDependencies
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
@@ -38,6 +43,7 @@ def create_app(
     app.extensions["facelogin.dependencies"] = app_dependencies
 
     validate_secret_key(app)
+    validate_app_config(app)
     configure_logging(app)
     configure_sessions(app)
     init_extensions(app)

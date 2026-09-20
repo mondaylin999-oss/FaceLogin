@@ -144,7 +144,11 @@ def change_password():
     )
     if result.ok:
         user = current_user._get_current_object()
-        session_service.rotate_authenticated_session(user, "password_changed")
+        session_service.rotate_authenticated_session(
+            user,
+            "password_changed",
+            revoke_others=True,
+        )
     flash(result.message, "success" if result.ok else "error")
     return redirect(url_for("dashboard.profile"))
 

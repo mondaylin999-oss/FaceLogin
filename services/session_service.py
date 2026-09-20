@@ -191,19 +191,34 @@ def create_session(user: User) -> SessionRecord:
     return record
 
 
-def rotate_authenticated_session(user: User, reason: str = "authentication") -> SessionRecord:
+def rotate_authenticated_session(
+    user: User,
+    reason: str = "authentication",
+    *,
+    revoke_others: bool = False,
+) -> SessionRecord:
     """Replace all browser-side session state and its database identifier.
 
     Use this after authentication or any security/privilege state change. The
     old database record is revoked before a fresh random token is installed,
     and attacker-supplied pre-authentication keys are discarded wholesale.
+    ``revoke_others`` additionally invalidates every other browser for security
+    events such as a confirmed password change.
     """
-    previous = current_session_record()
     now = _utcnow()
-    if previous is not None and not previous.is_revoked:
-        previous.is_revoked = True
-        previous.revoked_at = now
-        previous.revocation_reason = reason[:80]
+    if revoke_others:
+        previous_records = SessionRecord.query.filter_by(
+            user_id=user.id, is_revoked=False
+        ).all()
+    else:
+        previous = current_session_record()
+        previous_records = [previous] if previous is not None else []
+
+    for previous in previous_records:
+        if not previous.is_revoked:
+            previous.is_revoked = True
+            previous.revoked_at = now
+            previous.revocation_reason = reason[:80]
 
     token = secrets.token_urlsafe(32)
     record = SessionRecord(

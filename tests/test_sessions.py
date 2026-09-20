@@ -225,10 +225,23 @@ def test_expired_session_is_not_listed_as_active(client, make_user, db):
     assert b"192.0.2.0/24" not in response.data
 
 
-def test_password_change_rotates_identifier_and_revokes_old_record(client, make_user, db):
-    make_user("alice")
+def test_password_change_rotates_identifier_and_revokes_all_other_sessions(
+    app, client, make_user, db
+):
+    user = make_user("alice")
     _login(client)
     old_record = _record_for_client(client)
+    other_client = app.test_client()
+    _login(other_client)
+    other_record = _record_for_client(other_client)
+    stale_record = SessionRecord(
+        user_id=user.id,
+        token_hash="d" * 64,
+        created_at=datetime.now(timezone.utc) - timedelta(days=2),
+        last_activity_at=datetime.now(timezone.utc) - timedelta(days=2),
+    )
+    db.session.add(stale_record)
+    db.session.commit()
     with client.session_transaction() as browser_session:
         old_token = browser_session[SESSION_TOKEN_KEY]
 
@@ -249,7 +262,15 @@ def test_password_change_rotates_identifier_and_revokes_old_record(client, make_
     db.session.refresh(old_record)
     assert old_record.is_revoked is True
     assert old_record.revocation_reason == "password_changed"
+    db.session.refresh(other_record)
+    assert other_record.is_revoked is True
+    assert other_record.revocation_reason == "password_changed"
+    db.session.refresh(stale_record)
+    assert stale_record.is_revoked is True
+    assert stale_record.revocation_reason == "password_changed"
     assert SessionRecord.query.filter_by(is_revoked=False).count() == 1
+    assert client.get("/dashboard").status_code == 200
+    assert other_client.get("/dashboard", follow_redirects=False).status_code == 302
 
 
 def test_face_enrollment_rotates_identifier(client, logged_in, enrol, db):

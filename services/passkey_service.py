@@ -7,21 +7,32 @@ import secrets
 from datetime import datetime, timezone
 from typing import Any
 
-from webauthn import (
-    base64url_to_bytes,
-    generate_authentication_options,
-    generate_registration_options,
-    verify_authentication_response,
-    verify_registration_response,
-)
-from webauthn.helpers import options_to_json_dict
-from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
-from webauthn.helpers.structs import (
-    AuthenticatorSelectionCriteria,
-    PublicKeyCredentialDescriptor,
-    ResidentKeyRequirement,
-    UserVerificationRequirement,
-)
+try:
+    from webauthn import (
+        base64url_to_bytes,
+        generate_authentication_options,
+        generate_registration_options,
+        verify_authentication_response,
+        verify_registration_response,
+    )
+    from webauthn.helpers import options_to_json_dict
+    from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
+    from webauthn.helpers.structs import (
+        AuthenticatorSelectionCriteria,
+        PublicKeyCredentialDescriptor,
+        ResidentKeyRequirement,
+        UserVerificationRequirement,
+    )
+except ModuleNotFoundError:  # pragma: no cover - exercised only when optional dependency is absent
+    base64url_to_bytes = None
+    generate_authentication_options = None
+    generate_registration_options = None
+    verify_authentication_response = None
+    verify_registration_response = None
+    options_to_json_dict = None
+    InvalidAuthenticationResponse = InvalidRegistrationResponse = Exception
+    AuthenticatorSelectionCriteria = PublicKeyCredentialDescriptor = ResidentKeyRequirement = UserVerificationRequirement = None
+
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
@@ -37,6 +48,15 @@ class PasskeyError(Exception):
         self.status = status
 
 
+def ensure_webauthn_available() -> None:
+    if generate_registration_options is None or generate_authentication_options is None:
+        raise PasskeyError(
+            "Passkey support is unavailable because the optional 'webauthn' package is not installed.",
+            "passkey_unavailable",
+            503,
+        )
+
+
 def ensure_user_handle(user: User) -> bytes:
     if user.webauthn_user_handle is None:
         user.webauthn_user_handle = secrets.token_bytes(32)
@@ -45,6 +65,7 @@ def ensure_user_handle(user: User) -> bytes:
 
 
 def registration_options(user: User, *, rp_id: str, rp_name: str, timeout_ms: int):
+    ensure_webauthn_available()
     existing = PasskeyCredential.query.filter_by(user_id=user.id, rp_id=rp_id).all()
     options = generate_registration_options(
         rp_id=rp_id,
@@ -74,6 +95,7 @@ def register_credential(
     expected_origins: str | list[str],
     name: str,
 ) -> PasskeyCredential:
+    ensure_webauthn_available()
     try:
         verified = verify_registration_response(
             credential=credential_payload,
@@ -115,6 +137,7 @@ def register_credential(
 
 
 def authentication_options(*, rp_id: str, timeout_ms: int):
+    ensure_webauthn_available()
     options = generate_authentication_options(
         rp_id=rp_id,
         timeout=timeout_ms,
@@ -130,6 +153,7 @@ def authenticate(
     rp_id: str,
     expected_origins: str | list[str],
 ) -> tuple[User, PasskeyCredential]:
+    ensure_webauthn_available()
     encoded_id = credential_payload.get("rawId") or credential_payload.get("id")
     if not isinstance(encoded_id, str):
         raise PasskeyError("The passkey response was incomplete.", "invalid_passkey")

@@ -4,6 +4,7 @@ from app_factory.configuration import validate_app_config
 from app_factory.environment import detect_environment_capabilities
 from app_factory.factory import create_app
 from app_factory.features import resolve_feature_flags
+from app_factory.version import get_app_version_metadata
 from services.health_service import get_health_status
 
 
@@ -150,3 +151,23 @@ def test_get_health_status_reports_app_database_model_and_storage_readiness():
     failing = get_health_status(app)
     assert failing.model is False
     assert failing.ok is False
+
+
+def test_get_app_version_metadata_reports_build_context():
+    metadata = get_app_version_metadata(
+        {
+            "APP_VERSION": "1.2.3",
+            "APP_GIT_COMMIT": "abc1234",
+            "APP_BUILD_TIME": "2026-09-20T00:00:00Z",
+            "APP_DEPLOYMENT_PLATFORM": "vercel",
+        }
+    )
+
+    assert metadata.version == "1.2.3"
+    assert metadata.git_commit == "abc1234"
+    assert metadata.build_time == "2026-09-20T00:00:00Z"
+    assert metadata.deployment_platform == "vercel"
+    assert metadata.to_dict()["version"] == "1.2.3"
+
+    app = create_app("testing")
+    assert app.extensions["facelogin.version"].version.startswith("0.") or app.extensions["facelogin.version"].version

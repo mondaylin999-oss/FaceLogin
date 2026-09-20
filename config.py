@@ -206,6 +206,12 @@ class BaseConfig:
     #: Delete stored crops older than this many days (0 = keep forever).
     FACE_IMAGE_RETENTION_DAYS: int = _env_int("FACE_IMAGE_RETENTION_DAYS", 30)
 
+    # -- Application metadata ---------------------------------------------
+    APP_VERSION: str = os.environ.get("APP_VERSION", "0.1.0")
+    APP_GIT_COMMIT: str = os.environ.get("APP_GIT_COMMIT", "unknown")
+    APP_BUILD_TIME: str = os.environ.get("APP_BUILD_TIME", "unknown")
+    APP_DEPLOYMENT_PLATFORM: str = os.environ.get("APP_DEPLOYMENT_PLATFORM", "local")
+
     # -- Misc --------------------------------------------------------------
     LOGIN_HISTORY_PAGE_SIZE: int = _env_int("LOGIN_HISTORY_PAGE_SIZE", 20)
     LOG_LEVEL: str = os.environ.get("LOG_LEVEL", "INFO").upper()

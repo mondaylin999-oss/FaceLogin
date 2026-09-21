@@ -304,7 +304,7 @@ def test_face_enrollment_rotates_identifier(client, logged_in, enrol, db):
 
 
 def test_idle_timeout_revokes_session_and_requires_login(app, client, make_user, db):
-    make_user("alice")
+    user = make_user("alice")
     app.config.update(
         SESSION_IDLE_TIMEOUT_MINUTES=10,
         SESSION_ABSOLUTE_TIMEOUT_MINUTES=120,
@@ -322,6 +322,8 @@ def test_idle_timeout_revokes_session_and_requires_login(app, client, make_user,
     assert record.is_revoked is True
     assert record.revocation_reason == "idle_timeout"
     assert record.revoked_at is not None
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="session_revoked").one()
+    assert event.details == "idle_timeout"
     with client.session_transaction() as browser_session:
         assert SESSION_TOKEN_KEY not in browser_session
 

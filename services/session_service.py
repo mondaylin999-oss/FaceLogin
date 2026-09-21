@@ -265,6 +265,7 @@ def validate_and_touch(user: User) -> bool:
         record.revoked_at = now
         record.revocation_reason = expiry_reason
         db.session.commit()
+        record_security_event(user, "session_revoked", details=expiry_reason)
         return False
 
     configured_update_seconds = max(

@@ -53,6 +53,16 @@ def test_password_rules():
     assert validate_password("Str0ngPass!", username="Str0ngPass!")[0] is False
 
 
+def test_password_rejected_when_breached_password_check_matches(monkeypatch):
+    monkeypatch.setattr(
+        "utils.validators.is_password_breached",
+        lambda _password: True,
+    )
+    ok, message = validate_password("Password123!")
+    assert ok is False
+    assert "breached" in message.lower()
+
+
 # --- 3. Registration ----------------------------------------------------
 def test_registration_creates_a_user_and_redirects_to_face_setup(client, db):
     response = client.post(

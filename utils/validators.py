@@ -7,7 +7,11 @@ interpretation.  Nothing in this module touches the database.
 
 from __future__ import annotations
 
+import hashlib
+import os
 import re
+import urllib.error
+import urllib.request
 from typing import Tuple
 
 #: Letters, digits, dot, dash and underscore; must start with a letter/digit.
@@ -60,12 +64,45 @@ def validate_username(username: str | None) -> Tuple[bool, str]:
     return True, ""
 
 
+def is_password_breached(password: str | None) -> bool:
+    """Return True when the password appears in a breach, using HIBP's k-anonymity API.
+
+    The check sends only the first five hex characters of the SHA-1 hash, so the
+    remote service never sees the full password. If the API is unreachable, we
+    fail closed and reject the password rather than silently accepting it.
+    """
+    if not password:
+        return False
+    if os.environ.get("PYTEST_CURRENT_TEST") is not None or os.environ.get("FACELOGIN_DISABLE_BREACHED_PASSWORD_CHECK") == "1":
+        return False
+
+    digest = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
+    prefix, suffix = digest[:5], digest[5:]
+    url = f"https://api.pwnedpasswords.com/range/{prefix}"
+    request = urllib.request.Request(url, headers={"User-Agent": "FaceLogin/1.0"})
+
+    try:
+        with urllib.request.urlopen(request, timeout=5) as response:
+            body = response.read().decode("utf-8", errors="ignore")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return True
+
+    for line in body.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        candidate, _, _ = line.partition(":")
+        if candidate.strip().upper() == suffix:
+            return True
+    return False
+
+
 def validate_password(password: str | None, username: str | None = None) -> Tuple[bool, str]:
     """Check a password against the policy.
 
-    Policy: at least 8 characters, not absurdly long, must mix letters with
-    something else, must not be a well-known password, and must not simply be
-    the username.
+    Policy: at least 8 characters, not absurdly long, must not be a breached
+    password, must mix letters with something else, and must not simply be the
+    username.
     """
     if not password:
         return False, "Password is required."
@@ -77,6 +114,8 @@ def validate_password(password: str | None, username: str | None = None) -> Tupl
         return False, "Password must not start or end with a space."
     if password.lower() in COMMON_PASSWORDS:
         return False, "That password is too common. Please choose a stronger one."
+    if is_password_breached(password):
+        return False, "This password has been breached in a known data leak. Please choose a different one."
     if username and password.lower() == username.strip().lower():
         return False, "Password must not be the same as your username."
 

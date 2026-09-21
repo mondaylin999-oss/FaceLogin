@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from models.login_log import LoginLog, LoginMethod
 from models.passkey_credential import PasskeyCredential
+from models.security_event import SecurityEvent
 from services import passkey_service
 
 
@@ -103,6 +104,29 @@ def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, mo
     assert client.get("/profile").status_code == 200
     entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
     assert entry.success is True
+
+
+def test_passkey_login_creates_security_event(client, make_user, db, monkeypatch):
+    user = make_user()
+    item = _credential(user, db)
+    client.post("/api/passkey/login/options", json={"next": "/profile"})
+
+    def fake_authenticate(payload, **kwargs):
+        assert payload["id"] == "test"
+        return user, item
+
+    monkeypatch.setattr(passkey_service, "authenticate", fake_authenticate)
+    response = client.post(
+        "/api/passkey/login/complete", json={"credential": {"id": "test"}}
+    )
+
+    assert response.status_code == 200
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="login_success",
+        details="passkey",
+    ).one()
+    assert event.details == "passkey"
 
 
 def test_unknown_or_invalid_passkey_failure_is_audited(client, monkeypatch):

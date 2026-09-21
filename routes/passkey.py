@@ -12,6 +12,7 @@ from webauthn.helpers import bytes_to_base64url
 from extensions import limiter
 from models.login_log import LoginMethod
 from services import auth_service, login_service, passkey_service, session_service
+from services.security_event_service import record_security_event
 from utils.responses import fail, ok
 
 bp = Blueprint("passkey", __name__)
@@ -101,6 +102,7 @@ def register_complete():
         )
     except passkey_service.PasskeyError as exc:
         return fail(exc.message, status=exc.status, code=exc.code)
+    record_security_event(current_user, "passkey_registered", details="passkey_registered")
     return ok("Passkey added successfully.", passkey=item.to_safe_dict())
 
 
@@ -140,6 +142,7 @@ def login_complete():
 
     session_service.rotate_authenticated_session(user, "passkey_login")
     login_service.record_login(user, LoginMethod.PASSKEY, detail=f"credential:{item.id}")
+    record_security_event(user, "login_success", details="passkey")
     return ok(
         f"Welcome back, {user.username}.",
         redirect=ceremony.get("next") or url_for("dashboard.dashboard"),

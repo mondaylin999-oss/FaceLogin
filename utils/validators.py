@@ -19,7 +19,7 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$")
 
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 32
-PASSWORD_MIN_LENGTH = 8
+PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 128
 
 #: Rejected outright regardless of length.  Not a substitute for a real
@@ -100,9 +100,9 @@ def is_password_breached(password: str | None) -> bool:
 def validate_password(password: str | None, username: str | None = None) -> Tuple[bool, str]:
     """Check a password against the policy.
 
-    Policy: at least 8 characters, not absurdly long, must not be a breached
-    password, must mix letters with something else, and must not simply be the
-    username.
+    The policy now prefers length and breached-password checks over arbitrary
+    character-class rules. A longer, unique, non-common password is preferred to
+    a short password that happens to include a symbol.
     """
     if not password:
         return False, "Password is required."
@@ -118,11 +118,6 @@ def validate_password(password: str | None, username: str | None = None) -> Tupl
         return False, "This password has been breached in a known data leak. Please choose a different one."
     if username and password.lower() == username.strip().lower():
         return False, "Password must not be the same as your username."
-
-    has_letter = any(c.isalpha() for c in password)
-    has_other = any(not c.isalpha() for c in password)
-    if not (has_letter and has_other):
-        return False, "Password must contain both letters and at least one number or symbol."
 
     if len(set(password)) < 4:
         return False, "Password is too repetitive. Please choose a stronger one."

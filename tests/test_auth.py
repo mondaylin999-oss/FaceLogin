@@ -45,12 +45,12 @@ def test_username_rules():
 
 
 def test_password_rules():
-    assert validate_password("Str0ngPass!")[0] is True
-    assert validate_password("short1!")[0] is False      # < 8
+    assert validate_password("Str0ngPass!1")[0] is True
+    assert validate_password("short1!")[0] is False      # < 12
     assert validate_password("password")[0] is False     # common
     assert validate_password("aaaaaaaa1")[0] is False    # too repetitive
-    assert validate_password("alllettersonly")[0] is False
-    assert validate_password("Str0ngPass!", username="Str0ngPass!")[0] is False
+    assert validate_password("LongPasswordOnly")[0] is True
+    assert validate_password("Str0ngPass!1", username="Str0ngPass!1")[0] is False
 
 
 def test_password_rejected_when_breached_password_check_matches(monkeypatch):
@@ -61,6 +61,12 @@ def test_password_rejected_when_breached_password_check_matches(monkeypatch):
     ok, message = validate_password("Password123!")
     assert ok is False
     assert "breached" in message.lower()
+
+
+def test_long_letters_only_password_is_allowed(monkeypatch):
+    monkeypatch.setattr("utils.validators.is_password_breached", lambda _password: False)
+    ok, message = validate_password("LongPasswordOnly")
+    assert ok is True, message
 
 
 # --- 3. Registration ----------------------------------------------------
@@ -224,8 +230,8 @@ def test_password_change_requires_the_current_password(client, logged_in):
         "/profile/password",
         data={
             "current_password": "Wr0ngPass!",
-            "new_password": "BrandNew!9",
-            "confirm_password": "BrandNew!9",
+            "new_password": "BrandNew!2026",
+            "confirm_password": "BrandNew!2026",
         },
         follow_redirects=True,
     )
@@ -239,13 +245,13 @@ def test_password_change_succeeds(client, logged_in):
         "/profile/password",
         data={
             "current_password": PASSWORD,
-            "new_password": "BrandNew!9",
-            "confirm_password": "BrandNew!9",
+            "new_password": "BrandNew!2026",
+            "confirm_password": "BrandNew!2026",
         },
         follow_redirects=True,
     )
     assert b"has been changed" in response.data
-    assert User.query.get(user.id).check_password("BrandNew!9")
+    assert User.query.get(user.id).check_password("BrandNew!2026")
 
 
 def test_service_level_registration_rolls_back_on_duplicate(db, make_user):

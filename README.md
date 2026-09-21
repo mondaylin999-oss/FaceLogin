@@ -53,8 +53,8 @@ You need two things:
 
 - **A username.** 3 to 32 characters. Letters, numbers, dots, dashes and
   underscores. It does not have to be your real name.
-- **A password.** At least 8 characters, mixing letters with at least one
-  number or symbol.
+- **A password.** At least 12 characters, with no leading or trailing spaces.
+  We prefer long, unique passwords over short arbitrary complexity rules.
 
 > **Your password is not optional, even if you plan to use your face.**
 > It is what gets you in when the camera cannot. Choose something you will

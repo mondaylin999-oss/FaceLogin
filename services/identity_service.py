@@ -271,8 +271,10 @@ def identify(probes: list[np.ndarray] | np.ndarray) -> MatchResult:
 
     # The account must still exist and still be enabled.
     user = db.session.get(User, best_user_id)
-    if user is None or not user.is_active:
+    if user is None:
         return MatchResult(False, None, best_distance, runner_up, "no_match")
+    if not user.is_active:
+        return MatchResult(False, best_user_id, best_distance, runner_up, "inactive_account")
 
     return MatchResult(True, best_user_id, best_distance, runner_up, "matched")
 

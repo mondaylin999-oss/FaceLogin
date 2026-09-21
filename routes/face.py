@@ -319,6 +319,30 @@ def _finish_face_login(probes: list, final_probe):
     """Identify, then sign the user in (or refuse)."""
     result = identity_service.identify(probes)
 
+    from extensions import db
+    from models.user import User  # local import keeps the module import graph flat
+
+    if result.reason == "inactive_account":
+        user = db.session.get(User, result.user_id)
+        if user is not None:
+            login_service.record_login(user, LoginMethod.FACE, success=False, detail="inactive_account")
+            record_security_event(user, "failed_face_login", details="inactive_account")
+        else:
+            login_service.record_login(None, LoginMethod.FACE, success=False, detail="inactive_account")
+            record_security_event(None, "failed_face_login", details="inactive_account")
+        logger.info(
+            "Face sign-in refused (%s, best distance=%s)",
+            result.reason,
+            f"{result.distance:.4f}" if result.distance is not None else "n/a",
+        )
+        return fail(
+            "Face not recognized.",
+            code="no_match",
+            status=401,
+            fallback_url=url_for("auth.password_fallback", reason="face"),
+            retry_url=url_for("face.face_login"),
+        )
+
     if not result.matched or result.user_id is None:
         detail = result.reason if result.reason in {"ambiguous", "no_enrolled_faces"} else "no_match"
         login_service.record_login(None, LoginMethod.FACE, success=False, detail=detail)
@@ -336,17 +360,7 @@ def _finish_face_login(probes: list, final_probe):
             retry_url=url_for("face.face_login"),
         )
 
-    from extensions import db
-    from models.user import User  # local import keeps the module import graph flat
-
     user = db.session.get(User, result.user_id)
-    if user is None or not user.is_active:
-        login_service.record_login(None, LoginMethod.FACE, success=False, detail="inactive_account")
-        return fail(
-            "Face not recognized.", code="no_match", status=401,
-            fallback_url=url_for("auth.password_fallback", reason="face"),
-            retry_url=url_for("face.face_login"),
-        )
 
     # The final, frontal frame must also match the account on its own. The
     # earlier turned-head frames are for liveness, not for the identity call.

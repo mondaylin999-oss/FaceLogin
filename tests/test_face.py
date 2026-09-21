@@ -309,6 +309,24 @@ def test_unknown_face_is_refused_and_offers_the_password(client, make_user, dete
     assert client.get("/dashboard").status_code == 302  # still anonymous
 
 
+def test_inactive_face_account_is_audited(client, make_user, detector, enrol, db):
+    user = make_user("alice", PASSWORD)
+    client.post("/login", data={"username": "alice", "password": PASSWORD})
+    enrol(make_embedding(10))
+    client.post("/logout")
+
+    user.is_active = False
+    db.session.commit()
+
+    client.post("/api/face/login/challenge")
+    detector.push([FakeFace(make_embedding(10), centered_bbox())])
+    response = client.post("/api/face/login", json={"image": make_frame()})
+
+    assert response.status_code == 401
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_face_login").one()
+    assert event.details == "inactive_account"
+
+
 def test_a_failed_face_login_never_creates_an_account(client, detector):
     from models.user import User
 

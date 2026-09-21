@@ -8,6 +8,9 @@ credential pair was wrong.
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
+
+from flask import current_app
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -77,6 +80,46 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
     return AuthResult(True, user, "Account created.", "created")
 
 
+def _now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _as_utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+
+
+def _record_failed_login(user: User) -> None:
+    """Increment failed attempts and enforce an exponential cooldown."""
+    threshold = int(current_app.config.get("LOGIN_LOCKOUT_THRESHOLD", 5) or 0)
+    if threshold <= 0:
+        return
+
+    user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+    if user.failed_login_attempts < threshold:
+        db.session.add(user)
+        db.session.commit()
+        return
+
+    base_seconds = int(current_app.config.get("LOGIN_LOCKOUT_SECONDS", 300) or 300)
+    max_seconds = int(current_app.config.get("LOGIN_LOCKOUT_MAX_SECONDS", 3600) or 3600)
+    multiplier = max(1, user.failed_login_attempts - threshold + 1)
+    wait_seconds = min(base_seconds * (2 ** (multiplier - 1)), max_seconds)
+    user.locked_until = _now_utc() + timedelta(seconds=wait_seconds)
+    db.session.add(user)
+    db.session.commit()
+
+
+def _clear_failed_login_state(user: User) -> None:
+    """Reset the account-level brute-force counters after a successful login."""
+    if user.failed_login_attempts or user.locked_until:
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        db.session.add(user)
+        db.session.commit()
+
+
 def authenticate_password(username: str | None, password: str | None) -> AuthResult:
     """Verify a username/password pair.
 
@@ -85,12 +128,28 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     """
     user = find_by_username(username)
 
+    if user is not None and _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
+        return AuthResult(
+            False,
+            None,
+            "This account is temporarily locked because of repeated failed attempts.",
+            "account_locked",
+        )
+
     if user is None:
         # Constant-ish work against a throwaway hash.
         _burn_cycles(password or "")
         return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "invalid_credentials")
 
     if not password or not user.check_password(password):
+        _record_failed_login(user)
+        if _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
+            return AuthResult(
+                False,
+                None,
+                "This account is temporarily locked because of repeated failed attempts.",
+                "account_locked",
+            )
         return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "invalid_credentials")
 
     if not user.is_active:
@@ -100,6 +159,7 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
             "account_disabled",
         )
 
+    _clear_failed_login_state(user)
     return AuthResult(True, user, "Signed in.", "ok")
 
 

@@ -141,3 +141,25 @@ def test_registration_is_rate_limited(strict_app):
     from models.user import User
 
     assert User.query.count() == 0
+
+
+def test_account_lockout_triggers_after_repeated_failures(app, make_user):
+    user = make_user("alice", PASSWORD)
+    app.config.update(
+        LOGIN_LOCKOUT_THRESHOLD=3,
+        LOGIN_LOCKOUT_SECONDS=60,
+        LOGIN_LOCKOUT_MAX_SECONDS=300,
+    )
+
+    from services import auth_service
+
+    for _ in range(3):
+        result = auth_service.authenticate_password("alice", "WrongPass!1")
+        assert result.ok is False
+
+    assert user.failed_login_attempts >= 3
+    assert user.locked_until is not None
+
+    locked = auth_service.authenticate_password("alice", PASSWORD)
+    assert locked.ok is False
+    assert locked.code in {"account_locked", "invalid_credentials"}

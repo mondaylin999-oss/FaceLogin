@@ -113,6 +113,12 @@ class BaseConfig:
     )
     RATELIMIT_REGISTER: str = os.environ.get("RATELIMIT_REGISTER", "5 per minute; 30 per hour")
 
+    # -- Account lockout / brute-force protection ---------------------------
+    LOGIN_LOCKOUT_THRESHOLD: int = _env_int("LOGIN_LOCKOUT_THRESHOLD", 5)
+    LOGIN_LOCKOUT_SECONDS: int = _env_int("LOGIN_LOCKOUT_SECONDS", 300)
+    LOGIN_LOCKOUT_MAX_SECONDS: int = _env_int("LOGIN_LOCKOUT_MAX_SECONDS", 3600)
+    LOGIN_LOCKOUT_REVEAL: bool = _env_bool("LOGIN_LOCKOUT_REVEAL", True)
+
     # -- WebAuthn passkeys -------------------------------------------------
     WEBAUTHN_RP_NAME: str = os.environ.get("WEBAUTHN_RP_NAME", "FaceLogin")
     #: Leave blank to use the current request host. Set this to the canonical

@@ -96,6 +96,23 @@ def validate_app_config(app) -> None:
         except ValueError as exc:
             issues.append(f"{field} is invalid: {exc}")
 
+    for field, default in (
+        ("LOGIN_LOCKOUT_THRESHOLD", 5),
+        ("LOGIN_LOCKOUT_SECONDS", 300),
+        ("LOGIN_LOCKOUT_MAX_SECONDS", 3600),
+    ):
+        try:
+            value = int(config.get(field, default) or 0)
+        except (TypeError, ValueError):
+            issues.append(f"{field} must be an integer.")
+            continue
+        if value < 0:
+            issues.append(f"{field} must be >= 0.")
+        if field == "LOGIN_LOCKOUT_THRESHOLD" and value == 0:
+            continue
+        if field in {"LOGIN_LOCKOUT_SECONDS", "LOGIN_LOCKOUT_MAX_SECONDS"} and value <= 0:
+            issues.append(f"{field} must be > 0 when enabled.")
+
     model_root = str(config.get("INSIGHTFACE_ROOT") or "").strip()
     if model_root and not os.path.isdir(model_root):
         issues.append(f"INSIGHTFACE_ROOT does not exist: {model_root}")

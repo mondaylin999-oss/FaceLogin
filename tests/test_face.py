@@ -304,6 +304,8 @@ def test_unknown_face_is_refused_and_offers_the_password(client, make_user, dete
     assert body["message"] == "Face not recognized."
     assert body["code"] == "no_match"
     assert "/password-login" in body["fallback_url"]
+    event = SecurityEvent.query.filter_by(event_type="failed_face_login").one()
+    assert event.details == "no_match"
     assert client.get("/dashboard").status_code == 302  # still anonymous
 
 

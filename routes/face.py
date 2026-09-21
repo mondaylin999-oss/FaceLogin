@@ -322,6 +322,7 @@ def _finish_face_login(probes: list, final_probe):
     if not result.matched or result.user_id is None:
         detail = result.reason if result.reason in {"ambiguous", "no_enrolled_faces"} else "no_match"
         login_service.record_login(None, LoginMethod.FACE, success=False, detail=detail)
+        record_security_event(None, "failed_face_login", details=detail)
         logger.info(
             "Face sign-in refused (%s, best distance=%s)",
             result.reason,
@@ -352,6 +353,7 @@ def _finish_face_login(probes: list, final_probe):
     confirmed, distance = identity_service.verify_against_user(user, final_probe)
     if not confirmed:
         login_service.record_login(user, LoginMethod.FACE, success=False, detail="final_frame")
+        record_security_event(user, "failed_face_login", details="final_frame")
         return fail(
             "Face not recognized.", code="no_match", status=401,
             fallback_url=url_for("auth.password_fallback", reason="face"),

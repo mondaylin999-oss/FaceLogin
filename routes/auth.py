@@ -25,6 +25,7 @@ from extensions import limiter
 from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
 from services.health_service import get_health_status
+from services.security_event_service import record_security_event
 from utils.responses import ok
 from utils.security import is_safe_redirect_target
 
@@ -74,6 +75,7 @@ def register():
     assert result.user is not None
     session_service.rotate_authenticated_session(result.user, "registration")
     login_service.record_login(result.user, LoginMethod.PASSWORD, detail="registration")
+    record_security_event(result.user, "login_success", details="registration")
 
     flash("Welcome to FaceLogin. Let's set up face sign-in.", "success")
     return redirect(url_for("face.face_register"))
@@ -131,6 +133,7 @@ def _handle_password_login(template: str):
     assert result.user is not None
     session_service.rotate_authenticated_session(result.user, "password_login")
     login_service.record_login(result.user, LoginMethod.PASSWORD)
+    record_security_event(result.user, "login_success", details="password")
 
     flash(f"Welcome back, {result.user.username}.", "success")
     return redirect(_after_login_target())
@@ -143,8 +146,10 @@ def _handle_password_login(template: str):
 @login_required
 def logout():
     """End the session. POST only, so a stray link cannot sign anyone out."""
+    user = current_user._get_current_object()
     user_id = current_user.get_id()
     session_service.revoke_current_session("logout")
+    record_security_event(user, "logout", details="logout")
     logout_user()
     session.clear()
     logger.info("Signed out user_id=%s", user_id)

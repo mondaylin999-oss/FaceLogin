@@ -243,6 +243,26 @@ def test_password_change_requires_the_current_password(client, logged_in):
     assert User.query.filter_by(username="alice").one().check_password(PASSWORD)
 
 
+def test_successful_password_login_creates_security_event(client, make_user):
+    user = make_user("alice", PASSWORD)
+    response = client.post(
+        "/login",
+        data={"username": "alice", "password": PASSWORD},
+        follow_redirects=False,
+    )
+    assert response.status_code == 302
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="login_success").one()
+    assert event.details == "password"
+
+
+def test_logout_creates_security_event(client, logged_in):
+    user = logged_in("alice", PASSWORD)
+    response = client.post("/logout", follow_redirects=False)
+    assert response.status_code == 302
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="logout").one()
+    assert event.details == "logout"
+
+
 def test_password_change_succeeds(client, logged_in):
     user = logged_in("alice", PASSWORD)
     response = client.post(

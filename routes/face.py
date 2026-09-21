@@ -29,6 +29,7 @@ from extensions import limiter
 from models.login_log import LoginMethod
 from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
+from services.security_event_service import record_security_event
 from services.liveness import challenge_store
 from utils.responses import fail, ok
 
@@ -357,6 +358,7 @@ def _finish_face_login(probes: list, final_probe):
 
     session_service.rotate_authenticated_session(user, "face_login")
     login_service.record_login(user, LoginMethod.FACE)
+    record_security_event(user, "login_success", details="face")
     logger.info(
         "Face sign-in succeeded for user_id=%s (distance=%.4f)",
         user.id, distance if distance is not None else -1.0,

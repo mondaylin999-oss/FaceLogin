@@ -17,6 +17,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from extensions import db
 from models.user import User
 from services.domain_models import AuthResult
+from services.security_event_service import record_security_event
 from utils.transactions import transactional
 from utils.validators import (
     normalise_username,
@@ -110,6 +111,7 @@ def _record_failed_login(user: User) -> None:
     if user.failed_login_attempts < threshold:
         db.session.add(user)
         db.session.commit()
+        record_security_event(user, "failed_login", details="invalid_credentials")
         return
 
     base_seconds = int(current_app.config.get("LOGIN_LOCKOUT_SECONDS", 300) or 300)
@@ -119,6 +121,7 @@ def _record_failed_login(user: User) -> None:
     user.locked_until = _now_utc() + timedelta(seconds=wait_seconds)
     db.session.add(user)
     db.session.commit()
+    record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
 
 
 def _clear_failed_login_state(user: User) -> None:
@@ -232,6 +235,7 @@ def change_password(
         )
 
     logger.info("Password changed for user_id=%s", user.id)
+    record_security_event(user, "password_changed", details="password_changed")
     return AuthResult(True, user, "Your password has been changed.", "ok")
 
 

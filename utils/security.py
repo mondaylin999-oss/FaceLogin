@@ -10,7 +10,7 @@ import secrets
 from typing import Iterable
 from urllib.parse import urljoin, urlparse
 
-from flask import Flask, Request, Response, request
+from flask import Flask, Request, Response, has_request_context, request
 
 #: Sent on every response when SECURITY_HEADERS_ENABLED is on.
 BASE_SECURITY_HEADERS = {
@@ -62,6 +62,8 @@ def client_ip(req: Request | None = None) -> str | None:
     read the header ourselves, because an untrusted client can forge it.
     """
     req = req or request
+    if not has_request_context():
+        return None
     address = req.remote_addr
     if not address:
         return None
@@ -71,6 +73,8 @@ def client_ip(req: Request | None = None) -> str | None:
 def client_user_agent(req: Request | None = None) -> str | None:
     """The User-Agent string, truncated to the column width."""
     req = req or request
+    if not has_request_context():
+        return None
     agent = req.headers.get("User-Agent")
     if not agent:
         return None

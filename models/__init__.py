@@ -8,6 +8,7 @@ from extensions import db
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
 from models.passkey_credential import PasskeyCredential
+from models.security_event import SecurityEvent
 from models.session_record import SessionRecord
 from models.user import User
 
@@ -19,4 +20,5 @@ __all__ = [
     "SessionRecord",
     "LoginLog",
     "LoginMethod",
+    "SecurityEvent",
 ]

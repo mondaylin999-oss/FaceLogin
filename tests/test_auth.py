@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from models.login_log import LoginLog, LoginMethod
+from models.security_event import SecurityEvent
 from models.user import User
 from services import auth_service
 from utils.validators import validate_password, validate_username
@@ -255,6 +256,8 @@ def test_password_change_succeeds(client, logged_in):
     )
     assert b"has been changed" in response.data
     assert User.query.get(user.id).check_password("BrandNew!2026")
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="password_changed").one()
+    assert event.details == "password_changed"
 
 
 def test_service_level_registration_rolls_back_on_duplicate(db, make_user):

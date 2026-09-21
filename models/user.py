@@ -67,6 +67,14 @@ class User(UserMixin, db.Model):
         passive_deletes=True,
         lazy="selectin",
     )
+    security_events = db.relationship(
+        "SecurityEvent",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="dynamic",
+        order_by="SecurityEvent.created_at.desc()",
+    )
     session_records = db.relationship(
         "SessionRecord",
         back_populates="user",

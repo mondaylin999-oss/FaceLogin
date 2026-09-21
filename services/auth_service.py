@@ -173,6 +173,7 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
 
     if not user.is_active:
         logger.warning("Sign-in refused for disabled account user_id=%s", user.id)
+        record_security_event(user, "failed_login", details="account_disabled")
         return AuthResult(
             False, None, "This account has been disabled. Please contact an administrator.",
             "account_disabled",

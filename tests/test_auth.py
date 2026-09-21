@@ -167,6 +167,14 @@ def test_disabled_account_cannot_sign_in(client, make_user):
     assert response.status_code == 401
 
 
+def test_disabled_account_login_attempt_is_logged_as_a_security_event(client, make_user, db):
+    user = make_user("ghost", PASSWORD, active=False)
+    response = client.post("/login", data={"username": "ghost", "password": PASSWORD})
+    assert response.status_code == 401
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_login").one()
+    assert event.details == "account_disabled"
+
+
 def test_locked_account_login_attempt_is_logged_as_a_security_event(client, make_user, db):
     user = make_user("alice", PASSWORD)
     user.locked_until = datetime.now(timezone.utc) + timedelta(minutes=5)

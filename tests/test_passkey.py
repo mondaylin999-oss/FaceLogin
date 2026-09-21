@@ -143,6 +143,8 @@ def test_unknown_or_invalid_passkey_failure_is_audited(client, monkeypatch):
     entry = LoginLog.query.filter_by(login_method=LoginMethod.PASSKEY).one()
     assert entry.success is False
     assert entry.detail == "invalid_passkey"
+    event = SecurityEvent.query.filter_by(event_type="failed_passkey_login").one()
+    assert event.details == "invalid_passkey"
 
 
 def test_passkey_deletion_requires_password_and_ownership(client, logged_in, make_user, db):

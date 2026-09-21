@@ -138,6 +138,7 @@ def login_complete():
         )
     except passkey_service.PasskeyError as exc:
         login_service.record_login(None, LoginMethod.PASSKEY, success=False, detail=exc.code)
+        record_security_event(None, "failed_passkey_login", details=exc.code)
         return fail(exc.message, status=exc.status, code=exc.code)
 
     session_service.rotate_authenticated_session(user, "passkey_login")

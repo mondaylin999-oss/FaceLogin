@@ -13,6 +13,7 @@ from flask_login import login_user
 from extensions import db
 from models.session_record import SessionRecord
 from models.user import User
+from services.security_event_service import record_security_event
 from utils.security import client_ip, client_user_agent
 
 SESSION_TOKEN_KEY = "_facelogin_session_token"
@@ -141,6 +142,7 @@ def revoke_other_session(user: User, record_id: int) -> str:
     record.revoked_at = _utcnow()
     record.revocation_reason = "revoked_by_user"
     db.session.commit()
+    record_security_event(user, "session_revoked", details="revoked_by_user")
     return "revoked"
 
 
@@ -164,6 +166,7 @@ def revoke_all_other_sessions(user: User) -> int:
         record.revocation_reason = "revoked_by_user"
     if records:
         db.session.commit()
+        record_security_event(user, "session_revoked", details="revoked_by_user")
     return len(records)
 
 

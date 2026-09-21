@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timedelta, timezone
 
+from models.security_event import SecurityEvent
 from models.session_record import SessionRecord
 from services.session_service import SESSION_TOKEN_KEY
 from tests.conftest import make_embedding
@@ -86,6 +87,19 @@ def test_logout_revokes_session(client, make_user, db):
     assert record.revocation_reason == "logout"
     with client.session_transaction() as browser_session:
         assert SESSION_TOKEN_KEY not in browser_session
+
+
+def test_revoking_another_session_creates_security_event(app, client, make_user, db):
+    user = make_user("alice")
+    _login(client)
+    other_client = app.test_client()
+    _login(other_client)
+    other_record = _record_for_client(other_client)
+
+    response = client.post(f"/sessions/{other_record.id}/revoke", follow_redirects=True)
+    assert response.status_code == 200
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="session_revoked").one()
+    assert event.details == "revoked_by_user"
 
 
 def test_database_revocation_invalidates_signed_login_cookie(client, make_user, db):

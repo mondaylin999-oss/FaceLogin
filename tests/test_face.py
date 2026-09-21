@@ -13,6 +13,7 @@ import pytest
 
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
+from models.security_event import SecurityEvent
 from services import identity_service
 from services.face_service import FaceError, get_face_service
 from tests.conftest import FakeFace, centered_bbox, make_embedding, make_frame, nudge
@@ -420,6 +421,8 @@ def test_face_deletion_requires_the_password(client, logged_in, detector, enrol)
     accepted = client.post("/api/face/delete", json={"password": PASSWORD})
     assert accepted.status_code == 200
     assert FaceData.query.count() == 0
+    event = SecurityEvent.query.filter_by(user_id=1, event_type="face_deleted").one()
+    assert event.details == "face_deleted"
 
 
 def test_password_sign_in_still_works_after_face_deletion(client, logged_in, detector, enrol):

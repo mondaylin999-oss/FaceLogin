@@ -176,6 +176,7 @@ def api_delete_face():
     removed = identity_service.delete_face_data(current_user)
     if removed == 0:
         return ok("There was no face data to delete.", removed=0)
+    record_security_event(current_user, "face_deleted", details="face_deleted")
     return ok(
         "Your face data has been permanently deleted. "
         "You can still sign in with your password.",

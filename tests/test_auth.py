@@ -181,6 +181,20 @@ def test_locked_account_login_attempt_is_logged_as_a_security_event(client, make
     assert event.details.startswith("account_locked:")
 
 
+def test_locked_account_can_hide_the_wait_message(client, make_user, db, app):
+    app.config["LOGIN_LOCKOUT_REVEAL"] = False
+    user = make_user("alice", PASSWORD)
+    user.locked_until = datetime.now(timezone.utc) + timedelta(minutes=5)
+    user.failed_login_attempts = 5
+    db.session.add(user)
+    db.session.commit()
+
+    response = client.post("/login", data={"username": "alice", "password": PASSWORD})
+    assert response.status_code == 401
+    assert b"Incorrect username or password" in response.data
+    assert b"temporarily locked" not in response.data.lower()
+
+
 def test_sign_in_is_case_insensitive_on_the_username(client, make_user):
     make_user("Alice", PASSWORD)
     response = client.post("/login", data={"username": "alice", "password": PASSWORD})

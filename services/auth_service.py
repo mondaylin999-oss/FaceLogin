@@ -144,12 +144,14 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     if user is not None and _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
         wait_seconds = max(1, int((_as_utc(user.locked_until) - _now_utc()).total_seconds()))
         record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
-        return AuthResult(
-            False,
-            None,
-            "This account is temporarily locked because of repeated failed attempts.",
-            "account_locked",
-        )
+        if current_app.config.get("LOGIN_LOCKOUT_REVEAL", True):
+            return AuthResult(
+                False,
+                None,
+                "This account is temporarily locked because of repeated failed attempts.",
+                "account_locked",
+            )
+        return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "account_locked")
 
     if user is None:
         # Constant-ish work against a throwaway hash.
@@ -159,12 +161,14 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     if not password or not user.check_password(password):
         _record_failed_login(user)
         if _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
-            return AuthResult(
-                False,
-                None,
-                "This account is temporarily locked because of repeated failed attempts.",
-                "account_locked",
-            )
+            if current_app.config.get("LOGIN_LOCKOUT_REVEAL", True):
+                return AuthResult(
+                    False,
+                    None,
+                    "This account is temporarily locked because of repeated failed attempts.",
+                    "account_locked",
+                )
+            return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "account_locked")
         return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "invalid_credentials")
 
     if not user.is_active:

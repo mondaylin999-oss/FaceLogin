@@ -156,6 +156,7 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     if user is None:
         # Constant-ish work against a throwaway hash.
         _burn_cycles(password or "")
+        record_security_event(None, "failed_login", details="invalid_credentials")
         return AuthResult(False, None, GENERIC_LOGIN_FAILURE, "invalid_credentials")
 
     if not password or not user.check_password(password):

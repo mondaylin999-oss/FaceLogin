@@ -161,6 +161,13 @@ def test_unknown_username_gives_the_same_message_as_a_wrong_password(client, mak
     assert b"Incorrect username or password" in wrong.data
 
 
+def test_unknown_username_login_attempt_is_logged_without_revealing_the_user(client):
+    response = client.post("/login", data={"username": "nobody", "password": PASSWORD})
+    assert response.status_code == 401
+    event = SecurityEvent.query.filter_by(event_type="failed_login", user_id=None).one()
+    assert event.details == "invalid_credentials"
+
+
 def test_disabled_account_cannot_sign_in(client, make_user):
     make_user("ghost", PASSWORD, active=False)
     response = client.post("/login", data={"username": "ghost", "password": PASSWORD})

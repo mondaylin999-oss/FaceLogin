@@ -19,7 +19,7 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$")
 
 USERNAME_MIN_LENGTH = 3
 USERNAME_MAX_LENGTH = 32
-PASSWORD_MIN_LENGTH = 12
+PASSWORD_MIN_LENGTH = 10
 PASSWORD_MAX_LENGTH = 128
 
 #: Rejected outright regardless of length.  Not a substitute for a real

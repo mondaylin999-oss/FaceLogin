@@ -87,7 +87,7 @@ def test_registration_rejects_a_duplicate_username(client, make_user):
         data={"username": "alice", "password": PASSWORD, "confirm_password": PASSWORD},
     )
     assert response.status_code == 400
-    assert b"already taken" in response.data
+    assert b"could not create" in response.data.lower()
     assert User.query.filter_by(username="alice").count() == 1
 
 
@@ -98,7 +98,10 @@ def test_registration_rejects_a_duplicate_username_case_insensitively(client, ma
         data={"username": "ALICE", "password": PASSWORD, "confirm_password": PASSWORD},
     )
     assert response.status_code == 400
+    assert b"could not create" in response.data.lower()
     assert User.query.count() == 1
+
+
 
 
 def test_registration_rejects_mismatched_confirmation(client):

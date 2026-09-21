@@ -59,7 +59,12 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
 
     clean = normalise_username(username)
     if not username_available(clean):
-        return AuthResult(False, None, "That username is already taken.", "duplicate_username")
+        return AuthResult(
+            False,
+            None,
+            "We could not create an account with that username. Please try again.",
+            "duplicate_username",
+        )
 
     user = User(username=clean, is_active=True)
     user.set_password(password)
@@ -69,7 +74,12 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
             db.session.add(user)
     except IntegrityError:
         # Somebody registered the same name between the check and the commit.
-        return AuthResult(False, None, "That username is already taken.", "duplicate_username")
+        return AuthResult(
+            False,
+            None,
+            "We could not create an account with that username. Please try again.",
+            "duplicate_username",
+        )
     except SQLAlchemyError:
         return AuthResult(
             False, None, "We could not create your account right now. Please try again.",

@@ -166,6 +166,8 @@ def test_passkey_deletion_requires_password_and_ownership(client, logged_in, mak
     )
     assert deleted.status_code == 200
     assert db.session.get(PasskeyCredential, own.id) is None
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="passkey_deleted").one()
+    assert event.details == "passkey_deleted"
 
 
 def test_profile_lists_registered_passkeys(client, logged_in, db):

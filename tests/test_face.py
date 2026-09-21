@@ -409,7 +409,7 @@ def test_a_still_face_never_passes_the_turn_challenge(liveness_app, client, make
     assert client.get("/dashboard").status_code == 302
 
 
-def test_a_stale_challenge_is_refused(liveness_app, client, detector):
+def test_a_stale_challenge_is_refused_and_audited(liveness_app, client, detector):
     from services.liveness import challenge_store
 
     client.post("/api/face/login/challenge")
@@ -418,6 +418,32 @@ def test_a_stale_challenge_is_refused(liveness_app, client, detector):
     response = client.post("/api/face/login", json={"image": make_frame()})
     assert response.status_code == 409
     assert response.get_json()["code"] == "challenge_expired"
+
+    event = SecurityEvent.query.filter_by(event_type="failed_face_login", details="challenge_expired").one()
+    assert event.user_id is None
+
+
+def test_liveness_exhaustion_is_audited(liveness_app, client, make_user, detector, enrol, app):
+    app.config["LIVENESS_MAX_ATTEMPTS"] = 1
+    make_user("alice", PASSWORD)
+    client.post("/login", data={"username": "alice", "password": PASSWORD})
+    embedding = make_embedding(10)
+    enrol(embedding)
+    client.post("/logout")
+
+    start = client.post("/api/face/login/challenge").get_json()
+    assert start["liveness"] is True
+
+    for _ in range(3):
+        detector.push([FakeFace(embedding, centered_bbox(), yaw_ratio=0.0, pose_yaw=0.0)])
+        response = client.post("/api/face/login", json={"image": make_frame()})
+        if response.get_json().get("code") == "liveness_failed":
+            break
+
+    body = response.get_json()
+    assert body["code"] == "liveness_failed"
+    event = SecurityEvent.query.filter_by(event_type="failed_face_login", details="liveness_exhausted").one()
+    assert event.user_id is None
 
 
 def test_liveness_sequence_always_ends_facing_the_camera():

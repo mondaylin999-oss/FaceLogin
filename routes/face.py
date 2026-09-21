@@ -280,6 +280,8 @@ def api_face_login():
     attempt = challenge_store.get(session.get(_CHALLENGE_KEY))
     if attempt is None:
         session.pop(_CHALLENGE_KEY, None)
+        login_service.record_login(None, LoginMethod.FACE, success=False, detail="challenge_expired")
+        record_security_event(None, "failed_face_login", details="challenge_expired")
         return fail(
             "That sign-in attempt timed out. Please start again.",
             code="challenge_expired", status=409,
@@ -292,6 +294,7 @@ def api_face_login():
         login_service.record_login(
             None, LoginMethod.FACE, success=False, detail="liveness_exhausted"
         )
+        record_security_event(None, "failed_face_login", details="liveness_exhausted")
         return fail(
             "The liveness check did not pass. Please use your password.",
             code="liveness_failed", status=401,

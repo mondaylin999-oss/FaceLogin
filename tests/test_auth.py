@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+
 from models.login_log import LoginLog, LoginMethod
 from models.security_event import SecurityEvent
 from models.user import User
@@ -163,6 +165,20 @@ def test_disabled_account_cannot_sign_in(client, make_user):
     make_user("ghost", PASSWORD, active=False)
     response = client.post("/login", data={"username": "ghost", "password": PASSWORD})
     assert response.status_code == 401
+
+
+def test_locked_account_login_attempt_is_logged_as_a_security_event(client, make_user, db):
+    user = make_user("alice", PASSWORD)
+    user.locked_until = datetime.now(timezone.utc) + timedelta(minutes=5)
+    user.failed_login_attempts = 5
+    db.session.add(user)
+    db.session.commit()
+
+    response = client.post("/login", data={"username": "alice", "password": PASSWORD})
+    assert response.status_code == 401
+    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_login").first()
+    assert event is not None
+    assert event.details.startswith("account_locked:")
 
 
 def test_sign_in_is_case_insensitive_on_the_username(client, make_user):

@@ -142,6 +142,8 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     user = find_by_username(username)
 
     if user is not None and _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
+        wait_seconds = max(1, int((_as_utc(user.locked_until) - _now_utc()).total_seconds()))
+        record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
         return AuthResult(
             False,
             None,

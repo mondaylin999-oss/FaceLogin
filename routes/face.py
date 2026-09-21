@@ -125,6 +125,7 @@ def api_register_complete():
 
     user = current_user._get_current_object()
     session_service.rotate_authenticated_session(user, "face_enrollment")
+    record_security_event(user, "face_enrolled", details="face_enrollment")
     logger.info("Face enrolment finalised for user_id=%s", user.id)
     return ok(
         f"Face registration complete. {count} samples saved.",

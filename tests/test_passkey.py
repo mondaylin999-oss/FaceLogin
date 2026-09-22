@@ -147,6 +147,25 @@ def test_unknown_or_invalid_passkey_failure_is_audited(client, monkeypatch):
     assert event.details == "invalid_passkey"
 
 
+def test_expired_passkey_challenge_is_audited(client):
+    client.post("/api/passkey/login/options", json={})
+    with client.session_transaction() as session:
+        session["passkey_authentication"] = {
+            "challenge": "abc",
+            "issued_at": 0,
+            "rp_id": "localhost",
+        }
+
+    response = client.post(
+        "/api/passkey/login/complete", json={"credential": {"id": "test"}}
+    )
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "expired_challenge"
+
+    event = SecurityEvent.query.filter_by(event_type="failed_passkey_login", details="expired_challenge").one()
+    assert event.user_id is None
+
+
 def test_passkey_deletion_requires_password_and_ownership(client, logged_in, make_user, db):
     user = logged_in()
     own = _credential(user, db, b"own")

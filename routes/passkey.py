@@ -123,6 +123,10 @@ def login_options():
 def login_complete():
     ceremony, error = _consume(_LOGIN_SESSION_KEY)
     if error:
+        response, _ = error
+        code = (response.get_json(silent=True) or {}).get("code") or "expired_challenge"
+        login_service.record_login(None, LoginMethod.PASSKEY, success=False, detail=code)
+        record_security_event(None, "failed_passkey_login", details=code)
         return error
     assert ceremony is not None
     data = request.get_json(silent=True) or {}

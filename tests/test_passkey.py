@@ -127,6 +127,30 @@ def test_missing_passkey_registration_credential_is_audited(client, logged_in):
     assert event.details == "missing_credential"
 
 
+def test_passkey_registration_failure_is_audited(client, logged_in, monkeypatch):
+    user = logged_in()
+    client.post("/api/passkey/register/options", json={})
+
+    def reject(*args, **kwargs):
+        raise passkey_service.PasskeyError("Could not verify.", "invalid_passkey", 401)
+
+    monkeypatch.setattr(passkey_service, "register_credential", reject)
+    response = client.post(
+        "/api/passkey/register/complete",
+        json={"credential": {"id": "test"}, "name": "Laptop"},
+    )
+    assert response.status_code == 401
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "invalid_passkey"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="invalid_passkey",
+    ).one()
+    assert event.details == "invalid_passkey"
+
+
 def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, monkeypatch):
     user = make_user()
     item = _credential(user, db)

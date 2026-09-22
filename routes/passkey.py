@@ -109,6 +109,8 @@ def register_complete():
             name=str(data.get("name", "Passkey")),
         )
     except passkey_service.PasskeyError as exc:
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail=exc.code)
+        record_security_event(current_user, "failed_passkey_login", details=exc.code)
         return fail(exc.message, status=exc.status, code=exc.code)
     record_security_event(current_user, "passkey_registered", details="passkey_registered")
     return ok("Passkey added successfully.", passkey=item.to_safe_dict())

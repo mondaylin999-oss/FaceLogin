@@ -166,6 +166,20 @@ def test_expired_passkey_challenge_is_audited(client):
     assert event.user_id is None
 
 
+def test_missing_passkey_credential_is_audited(client):
+    client.post("/api/passkey/login/options", json={})
+
+    response = client.post("/api/passkey/login/complete", json={})
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "missing_credential"
+
+    entry = LoginLog.query.filter_by(login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "missing_credential"
+    event = SecurityEvent.query.filter_by(event_type="failed_passkey_login", details="missing_credential").one()
+    assert event.user_id is None
+
+
 def test_passkey_deletion_requires_password_and_ownership(client, logged_in, make_user, db):
     user = logged_in()
     own = _credential(user, db, b"own")

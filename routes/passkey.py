@@ -132,6 +132,8 @@ def login_complete():
     data = request.get_json(silent=True) or {}
     credential = data.get("credential")
     if not isinstance(credential, dict):
+        login_service.record_login(None, LoginMethod.PASSKEY, success=False, detail="missing_credential")
+        record_security_event(None, "failed_passkey_login", details="missing_credential")
         return fail("The browser did not return a passkey.", code="missing_credential")
     try:
         user, item = passkey_service.authenticate(

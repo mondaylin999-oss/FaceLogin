@@ -171,6 +171,8 @@ def login_complete():
 def delete_passkey(credential_id: int):
     data = request.get_json(silent=True) or {}
     if not current_user.check_password(str(data.get("password", ""))):
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail="wrong_password")
+        record_security_event(current_user, "failed_passkey_login", details="wrong_password")
         return fail("Your password was incorrect.", status=401, code="wrong_password")
     if not passkey_service.delete_credential(current_user, credential_id):
         return fail("That passkey was not found.", status=404, code="passkey_not_found")

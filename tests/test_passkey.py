@@ -302,6 +302,25 @@ def test_passkey_deletion_requires_password_and_ownership(client, logged_in, mak
     assert event.details == "passkey_deleted"
 
 
+def test_passkey_deletion_wrong_password_is_audited(client, logged_in, db):
+    user = logged_in()
+    item = _credential(user, db)
+
+    response = client.post(f"/api/passkey/{item.id}/delete", json={"password": "wrong"})
+    assert response.status_code == 401
+    assert response.get_json()["code"] == "wrong_password"
+
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "wrong_password"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="wrong_password",
+    ).one()
+    assert event.details == "wrong_password"
+
+
 def test_profile_lists_registered_passkeys(client, logged_in, db):
     user = logged_in()
     _credential(user, db)

@@ -86,6 +86,8 @@ def register_complete():
         return error
     assert ceremony is not None
     if ceremony.get("user_id") != current_user.id:
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail="wrong_user")
+        record_security_event(current_user, "failed_passkey_login", details="wrong_user")
         return fail("This passkey request is not for your account.", status=403, code="wrong_user")
     data = request.get_json(silent=True) or {}
     credential = data.get("credential")

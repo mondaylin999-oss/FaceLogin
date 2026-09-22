@@ -180,6 +180,35 @@ def test_missing_passkey_credential_is_audited(client):
     assert event.user_id is None
 
 
+def test_wrong_user_passkey_registration_is_audited(client, logged_in, make_user, db):
+    user = logged_in()
+    other = make_user("bob")
+    with client.session_transaction() as session:
+        session["passkey_registration"] = {
+            "challenge": "AQID",
+            "issued_at": 9999999999,
+            "rp_id": "localhost",
+            "user_id": other.id,
+        }
+
+    response = client.post(
+        "/api/passkey/register/complete",
+        json={"credential": {"id": "test"}, "name": "Laptop"},
+    )
+    assert response.status_code == 403
+    assert response.get_json()["code"] == "wrong_user"
+
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "wrong_user"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="wrong_user",
+    ).one()
+    assert event.details == "wrong_user"
+
+
 def test_passkey_deletion_requires_password_and_ownership(client, logged_in, make_user, db):
     user = logged_in()
     own = _credential(user, db, b"own")

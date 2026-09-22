@@ -133,6 +133,21 @@ def test_failed_registration_leaves_no_partial_rows(client, db):
     assert LoginLog.query.count() == 0
 
 
+def test_failed_registration_creates_a_security_event(client, make_user):
+    make_user("alice", PASSWORD)
+    response = client.post(
+        "/register",
+        data={"username": "alice", "password": PASSWORD, "confirm_password": PASSWORD},
+    )
+    assert response.status_code == 400
+    event = SecurityEvent.query.filter_by(
+        event_type="failed_registration",
+        details="duplicate_username",
+        user_id=None,
+    ).one()
+    assert event.details == "duplicate_username"
+
+
 # --- 4. Password sign-in ------------------------------------------------
 def test_correct_password_signs_in_and_is_logged(client, make_user, db):
     make_user("alice", PASSWORD)

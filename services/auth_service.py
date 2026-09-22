@@ -49,6 +49,11 @@ def username_available(username: str) -> bool:
     return find_by_username(username) is None
 
 
+def _record_failed_registration(code: str) -> None:
+    """Audit a rejected registration attempt without revealing anything to the client."""
+    record_security_event(None, "failed_registration", details=code)
+
+
 def register_user(username: str, password: str, confirmation: str) -> AuthResult:
     """Validate, hash and create an account.
 
@@ -58,10 +63,12 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
     """
     ok, message = validate_registration(username, password, confirmation)
     if not ok:
+        _record_failed_registration("invalid_input")
         return AuthResult(False, None, message, "invalid_input")
 
     clean = normalise_username(username)
     if not username_available(clean):
+        _record_failed_registration("duplicate_username")
         return AuthResult(
             False,
             None,
@@ -77,6 +84,7 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
             db.session.add(user)
     except IntegrityError:
         # Somebody registered the same name between the check and the commit.
+        _record_failed_registration("duplicate_username")
         return AuthResult(
             False,
             None,
@@ -84,6 +92,7 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
             "duplicate_username",
         )
     except SQLAlchemyError:
+        _record_failed_registration("server_error")
         return AuthResult(
             False, None, "We could not create your account right now. Please try again.",
             "server_error",

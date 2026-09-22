@@ -172,6 +172,8 @@ def api_delete_face():
     data = _json_body()
     password = data.get("password") or request.form.get("password") or ""
     if not current_user.check_password(password):
+        login_service.record_login(current_user, LoginMethod.FACE, success=False, detail="invalid_credentials")
+        record_security_event(current_user, "failed_face_login", details="invalid_credentials")
         return fail("Your password is incorrect.", code="invalid_credentials", status=403)
 
     removed = identity_service.delete_face_data(current_user)

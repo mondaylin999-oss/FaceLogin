@@ -471,6 +471,25 @@ def test_face_deletion_requires_the_password(client, logged_in, detector, enrol)
     assert event.details == "face_deleted"
 
 
+def test_face_deletion_wrong_password_is_audited(client, logged_in, detector, enrol):
+    user = logged_in("alice", PASSWORD)
+    enrol(make_embedding(10))
+
+    response = client.post("/api/face/delete", json={"password": "Wr0ngPass!"})
+    assert response.status_code == 403
+    assert response.get_json()["code"] == "invalid_credentials"
+
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.FACE).one()
+    assert entry.success is False
+    assert entry.detail == "invalid_credentials"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_face_login",
+        details="invalid_credentials",
+    ).one()
+    assert event.details == "invalid_credentials"
+
+
 def test_face_enrollment_creates_a_security_event(client, logged_in, detector, enrol):
     logged_in("alice", PASSWORD)
     enrol(make_embedding(10))

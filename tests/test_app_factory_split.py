@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from sqlalchemy import text
 
 from app_factory.configuration import validate_app_config
 from app_factory.environment import detect_environment_capabilities
@@ -139,8 +140,7 @@ def test_resolve_feature_flags_respects_runtime_capabilities():
     assert flags.to_dict()["experimental"] is False
 
 
-def test_get_health_status_reports_app_database_model_and_storage_readiness():
-    app = create_app("testing")
+def test_get_health_status_reports_app_database_model_and_storage_readiness(app):
     health = get_health_status(app)
 
     assert health.app is True
@@ -206,8 +206,7 @@ def test_architecture_doc_documents_backend_boundaries():
         assert marker in text
 
 
-def test_health_route_exposes_runtime_readiness():
-    app = create_app("testing")
+def test_health_route_exposes_runtime_readiness(app):
     client = app.test_client()
 
     response = client.get("/api/health")
@@ -220,3 +219,31 @@ def test_health_route_exposes_runtime_readiness():
     assert "database" in payload
     assert "model" in payload
     assert "storage" in payload
+
+
+def test_health_route_rejects_missing_required_table(app, db):
+    client = app.test_client()
+    db.session.execute(text("DROP TABLE security_events"))
+    db.session.commit()
+
+    response = client.get("/api/health")
+    payload = response.get_json()
+
+    assert response.status_code == 503
+    assert payload["success"] is False
+    assert payload["ok"] is False
+    assert payload["database"] is False
+    assert payload["code"] == "not_ready"
+    assert "security_events" not in payload["message"]
+
+
+def test_health_route_rejects_missing_required_column(app, db):
+    db.session.execute(text("ALTER TABLE users DROP COLUMN locked_until"))
+    db.session.commit()
+
+    response = app.test_client().get("/api/health")
+    payload = response.get_json()
+
+    assert response.status_code == 503
+    assert payload["database"] is False
+    assert payload["success"] is False

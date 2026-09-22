@@ -5,6 +5,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+
+import models  # noqa: F401 -- registers the required tables with SQLAlchemy
+from extensions import db
+
 
 @dataclass(frozen=True)
 class HealthStatus:
@@ -32,12 +38,19 @@ class HealthStatus:
 def _database_ready(app) -> bool:
     if app is None:
         return False
-    config = getattr(app, "config", None)
-    if config is None:
+    if not getattr(app, "config", None):
+        return False
+    required_tables = tuple(db.metadata.tables.values())
+    if not required_tables:
         return False
 
-    uri = str(config.get("SQLALCHEMY_DATABASE_URI") or "").strip()
-    if not uri:
+    try:
+        with app.app_context(), db.engine.connect() as connection:
+            for table in required_tables:
+                # LIMIT 0 verifies the connection, table, columns, and SELECT
+                # permission without reading any account or biometric rows.
+                connection.execute(select(*table.columns).limit(0))
+    except (SQLAlchemyError, RuntimeError):
         return False
     return True
 

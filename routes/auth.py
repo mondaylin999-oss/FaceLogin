@@ -26,7 +26,7 @@ from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
 from services.health_service import get_health_status
 from services.security_event_service import record_security_event
-from utils.responses import ok
+from utils.responses import fail, ok
 from utils.security import is_safe_redirect_target
 
 logger = logging.getLogger(__name__)
@@ -170,6 +170,6 @@ def health():
     """Return coarse-grained readiness for app, database, model, and storage."""
     status = get_health_status(current_app)
     payload = status.to_dict()
-    payload["success"] = status.ok
-    message = "Application is healthy." if status.ok else "Application is not ready."
-    return ok(message, **payload)
+    if not status.ok:
+        return fail("Application is not ready.", status=503, code="not_ready", **payload)
+    return ok("Application is healthy.", **payload)

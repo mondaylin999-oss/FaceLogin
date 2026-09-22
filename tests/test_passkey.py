@@ -83,6 +83,31 @@ def test_registration_challenge_is_single_use(client, logged_in):
     assert second.get_json()["code"] == "expired_challenge"
 
 
+def test_registration_challenge_expiry_is_audited(client, logged_in):
+    user = logged_in()
+    with client.session_transaction() as session:
+        session["passkey_registration"] = {
+            "challenge": "abc",
+            "issued_at": 0,
+            "rp_id": "localhost",
+            "user_id": user.id,
+        }
+
+    response = client.post(
+        "/api/passkey/register/complete",
+        json={"credential": {"id": "test"}, "name": "Laptop"},
+    )
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "expired_challenge"
+
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="expired_challenge",
+    ).one()
+    assert event.details == "expired_challenge"
+
+
 def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, monkeypatch):
     user = make_user()
     item = _credential(user, db)

@@ -83,6 +83,10 @@ def register_options():
 def register_complete():
     ceremony, error = _consume(_REGISTER_SESSION_KEY)
     if error:
+        response, _ = error
+        code = (response.get_json(silent=True) or {}).get("code") or "expired_challenge"
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail=code)
+        record_security_event(current_user, "failed_passkey_login", details=code)
         return error
     assert ceremony is not None
     if ceremony.get("user_id") != current_user.id:

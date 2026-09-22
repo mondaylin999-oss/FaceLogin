@@ -96,6 +96,8 @@ def register_complete():
     data = request.get_json(silent=True) or {}
     credential = data.get("credential")
     if not isinstance(credential, dict):
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail="missing_credential")
+        record_security_event(current_user, "failed_passkey_login", details="missing_credential")
         return fail("The browser did not return a passkey.", code="missing_credential")
     try:
         item = passkey_service.register_credential(

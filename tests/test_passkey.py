@@ -108,6 +108,25 @@ def test_registration_challenge_expiry_is_audited(client, logged_in):
     assert event.details == "expired_challenge"
 
 
+def test_missing_passkey_registration_credential_is_audited(client, logged_in):
+    user = logged_in()
+    client.post("/api/passkey/register/options", json={})
+
+    response = client.post("/api/passkey/register/complete", json={})
+    assert response.status_code == 400
+    assert response.get_json()["code"] == "missing_credential"
+
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "missing_credential"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="missing_credential",
+    ).one()
+    assert event.details == "missing_credential"
+
+
 def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, monkeypatch):
     user = make_user()
     item = _credential(user, db)

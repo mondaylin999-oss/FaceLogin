@@ -31,7 +31,9 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash VARCHAR(255) NOT NULL,
     created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-    is_active     BOOLEAN      NOT NULL DEFAULT TRUE
+    is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+    failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until  TIMESTAMPTZ
 );
 
 COMMENT ON TABLE  users               IS 'FaceLogin accounts.';
@@ -154,19 +156,37 @@ CREATE INDEX IF NOT EXISTS ix_session_records_last_activity_at ON session_record
 CREATE INDEX IF NOT EXISTS ix_session_records_is_revoked ON session_records (is_revoked);
 CREATE INDEX IF NOT EXISTS ix_session_records_user_active ON session_records (user_id, is_revoked);
 
+-- ---------------------------------------------------------------------------
+-- 5. security_events -- sensitive-action audit trail
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS security_events (
+    id         SERIAL       PRIMARY KEY,
+    user_id    INTEGER      REFERENCES users(id) ON DELETE CASCADE,
+    event_type VARCHAR(50)  NOT NULL,
+    details    VARCHAR(255),
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    ip_address VARCHAR(64),
+    user_agent VARCHAR(255)
+);
+
+COMMENT ON TABLE security_events IS 'Coarse-grained audit trail for authentication and account-security actions.';
+CREATE INDEX IF NOT EXISTS ix_security_events_user_id ON security_events (user_id);
+CREATE INDEX IF NOT EXISTS ix_security_events_event_type ON security_events (event_type);
+CREATE INDEX IF NOT EXISTS ix_security_events_created_at ON security_events (created_at);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- Verification -- the output should include the five application tables.
+-- Verification -- the output should include the six application tables.
 -- ---------------------------------------------------------------------------
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events')
 ORDER BY tablename, indexname;

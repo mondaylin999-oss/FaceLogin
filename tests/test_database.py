@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models.face_data import FaceData
 from models.login_log import LoginLog, LoginMethod
+from models.security_event import SecurityEvent
 from models.session_record import SessionRecord
 from models.user import User
 from utils.transactions import transactional
@@ -24,7 +25,19 @@ def test_database_connection_works(db):
 
 def test_expected_tables_exist(db):
     tables = set(inspect(db.engine).get_table_names())
-    assert {"users", "face_data", "login_logs", "passkey_credentials", "session_records"} <= tables
+    assert {
+        "users",
+        "face_data",
+        "login_logs",
+        "passkey_credentials",
+        "session_records",
+        "security_events",
+    } <= tables
+
+
+def test_user_lockout_columns_exist(db):
+    columns = {column["name"] for column in inspect(db.engine).get_columns("users")}
+    assert {"failed_login_attempts", "locked_until"} <= columns
 
 
 def test_transactional_commits_and_rolls_back(db, caplog):
@@ -63,6 +76,11 @@ def test_indexes_exist_on_hot_columns(db):
     session_indexes = index_columns("session_records")
     assert any(cols and cols[0] == "user_id" for cols in session_indexes)
     assert any(cols and "token_hash" in cols for cols in session_indexes)
+
+    event_indexes = index_columns("security_events")
+    assert any(cols and cols[0] == "user_id" for cols in event_indexes)
+    assert any(cols and cols[0] == "event_type" for cols in event_indexes)
+    assert any(cols and cols[0] == "created_at" for cols in event_indexes)
 
 
 # --- 2. Users -----------------------------------------------------------
@@ -153,11 +171,13 @@ def test_deleting_a_user_removes_faces_and_logs(db, make_user):
     db.session.add(row)
     db.session.add(LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD))
     db.session.add(SessionRecord(user_id=user.id, token_hash="a" * 64))
+    db.session.add(SecurityEvent(user_id=user.id, event_type="test_event"))
     db.session.commit()
 
     assert FaceData.query.count() == 1
     assert LoginLog.query.count() == 1
     assert SessionRecord.query.count() == 1
+    assert SecurityEvent.query.count() == 1
 
     db.session.delete(user)
     db.session.commit()
@@ -165,6 +185,7 @@ def test_deleting_a_user_removes_faces_and_logs(db, make_user):
     assert FaceData.query.count() == 0
     assert LoginLog.query.count() == 0
     assert SessionRecord.query.count() == 0
+    assert SecurityEvent.query.count() == 0
 
 
 def test_relationship_navigation(db, make_user):

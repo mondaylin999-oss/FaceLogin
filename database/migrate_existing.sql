@@ -31,14 +31,19 @@ BEGIN;
 -- ---------------------------------------------------------------------------
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active  BOOLEAN;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_attempts INTEGER;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;
 
 UPDATE users SET updated_at = COALESCE(updated_at, created_at, NOW()) WHERE updated_at IS NULL;
 UPDATE users SET is_active  = TRUE WHERE is_active IS NULL;
+UPDATE users SET failed_login_attempts = 0 WHERE failed_login_attempts IS NULL;
 
 ALTER TABLE users ALTER COLUMN updated_at SET DEFAULT NOW();
 ALTER TABLE users ALTER COLUMN updated_at SET NOT NULL;
 ALTER TABLE users ALTER COLUMN is_active  SET DEFAULT TRUE;
 ALTER TABLE users ALTER COLUMN is_active  SET NOT NULL;
+ALTER TABLE users ALTER COLUMN failed_login_attempts SET DEFAULT 0;
+ALTER TABLE users ALTER COLUMN failed_login_attempts SET NOT NULL;
 
 CREATE INDEX IF NOT EXISTS ix_users_username ON users (username);
 
@@ -187,13 +192,29 @@ CREATE INDEX IF NOT EXISTS ix_session_records_last_activity_at ON session_record
 CREATE INDEX IF NOT EXISTS ix_session_records_is_revoked ON session_records (is_revoked);
 CREATE INDEX IF NOT EXISTS ix_session_records_user_active ON session_records (user_id, is_revoked);
 
+-- ---------------------------------------------------------------------------
+-- 6. Security-event audit trail
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS security_events (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    event_type VARCHAR(50) NOT NULL,
+    details VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    ip_address VARCHAR(64),
+    user_agent VARCHAR(255)
+);
+CREATE INDEX IF NOT EXISTS ix_security_events_user_id ON security_events (user_id);
+CREATE INDEX IF NOT EXISTS ix_security_events_event_type ON security_events (event_type);
+CREATE INDEX IF NOT EXISTS ix_security_events_created_at ON security_events (created_at);
+
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_id    ON login_logs (user_id);
 CREATE INDEX IF NOT EXISTS ix_login_logs_login_time ON login_logs (login_time);
 CREATE INDEX IF NOT EXISTS ix_login_logs_user_time  ON login_logs (user_id, login_time);
 
 
 -- ---------------------------------------------------------------------------
--- 6. Foreign keys -- make deletion cascade
+-- 7. Foreign keys -- make deletion cascade
 --
 --    The original schema very likely declared plain foreign keys with no
 --    ON DELETE action, which means deleting a user would fail (or, worse,
@@ -245,11 +266,12 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
 UNION ALL SELECT 'face_data',  COUNT(*) FROM face_data
 UNION ALL SELECT 'login_logs', COUNT(*) FROM login_logs
 UNION ALL SELECT 'passkey_credentials', COUNT(*) FROM passkey_credentials
-UNION ALL SELECT 'session_records', COUNT(*) FROM session_records;
+UNION ALL SELECT 'session_records', COUNT(*) FROM session_records
+UNION ALL SELECT 'security_events', COUNT(*) FROM security_events;

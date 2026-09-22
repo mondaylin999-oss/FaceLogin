@@ -37,7 +37,9 @@ class User(UserMixin, db.Model):
     # Column, not the UserMixin property: a disabled account can never sign in
     # by face or by password, but its history is preserved.
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
-    failed_login_attempts = db.Column(db.Integer, nullable=False, default=0)
+    failed_login_attempts = db.Column(
+        db.Integer, nullable=False, default=0, server_default=db.text("0")
+    )
     locked_until = db.Column(db.DateTime(timezone=True), nullable=True)
     # Stable opaque WebAuthn user handle. It is created on first passkey setup
     # and contains no username or other identifying information.

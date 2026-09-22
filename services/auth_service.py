@@ -15,7 +15,9 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from extensions import db
+from models.login_log import LoginMethod
 from models.user import User
+from services import login_service
 from services.domain_models import AuthResult
 from services.security_event_service import record_security_event
 from utils.transactions import transactional
@@ -217,6 +219,8 @@ def change_password(
 ) -> AuthResult:
     """Change a password after re-verifying the current one."""
     if not user.check_password(current_password):
+        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_credentials")
+        record_security_event(user, "failed_login", details="invalid_credentials")
         return AuthResult(False, None, "Your current password is incorrect.", "invalid_credentials")
 
     ok, message = validate_password(new_password, user.username)

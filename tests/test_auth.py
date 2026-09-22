@@ -288,6 +288,36 @@ def test_password_change_requires_the_current_password(client, logged_in):
     assert User.query.filter_by(username="alice").one().check_password(PASSWORD)
 
 
+def test_password_change_wrong_current_password_is_audited(client, logged_in):
+    user = logged_in("alice", PASSWORD)
+    response = client.post(
+        "/profile/password",
+        data={
+            "current_password": "Wr0ngPass!",
+            "new_password": "BrandNew!2026",
+            "confirm_password": "BrandNew!2026",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"current password is incorrect" in response.data
+
+    entry = (
+        LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSWORD)
+        .order_by(LoginLog.id.desc())
+        .first()
+    )
+    assert entry is not None
+    assert entry.success is False
+    assert entry.detail == "invalid_credentials"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_login",
+        details="invalid_credentials",
+    ).one()
+    assert event.details == "invalid_credentials"
+
+
 def test_successful_password_login_creates_security_event(client, make_user):
     user = make_user("alice", PASSWORD)
     response = client.post(

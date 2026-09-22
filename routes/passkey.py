@@ -175,6 +175,8 @@ def delete_passkey(credential_id: int):
         record_security_event(current_user, "failed_passkey_login", details="wrong_password")
         return fail("Your password was incorrect.", status=401, code="wrong_password")
     if not passkey_service.delete_credential(current_user, credential_id):
+        login_service.record_login(current_user, LoginMethod.PASSKEY, success=False, detail="passkey_not_found")
+        record_security_event(current_user, "failed_passkey_login", details="passkey_not_found")
         return fail("That passkey was not found.", status=404, code="passkey_not_found")
     record_security_event(current_user, "passkey_deleted", details="passkey_deleted")
     return ok("Passkey deleted.")

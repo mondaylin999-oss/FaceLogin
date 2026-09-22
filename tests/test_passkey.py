@@ -321,6 +321,26 @@ def test_passkey_deletion_wrong_password_is_audited(client, logged_in, db):
     assert event.details == "wrong_password"
 
 
+def test_passkey_deletion_of_other_users_credential_is_audited(client, logged_in, make_user, db):
+    user = logged_in()
+    other = make_user("bob")
+    item = _credential(other, db)
+
+    response = client.post(f"/api/passkey/{item.id}/delete", json={"password": "Str0ngPass!1"})
+    assert response.status_code == 404
+    assert response.get_json()["code"] == "passkey_not_found"
+
+    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    assert entry.success is False
+    assert entry.detail == "passkey_not_found"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_passkey_login",
+        details="passkey_not_found",
+    ).one()
+    assert event.details == "passkey_not_found"
+
+
 def test_profile_lists_registered_passkeys(client, logged_in, db):
     user = logged_in()
     _credential(user, db)

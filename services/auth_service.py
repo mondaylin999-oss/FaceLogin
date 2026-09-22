@@ -225,13 +225,19 @@ def change_password(
 
     ok, message = validate_password(new_password, user.username)
     if not ok:
+        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(False, None, message, "invalid_input")
 
     ok, message = validate_password_confirmation(new_password, confirmation)
     if not ok:
+        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(False, None, message, "invalid_input")
 
     if user.check_password(new_password):
+        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(
             False, None, "Your new password must be different from the current one.",
             "invalid_input",

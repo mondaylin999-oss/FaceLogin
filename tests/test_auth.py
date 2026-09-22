@@ -318,6 +318,36 @@ def test_password_change_wrong_current_password_is_audited(client, logged_in):
     assert event.details == "invalid_credentials"
 
 
+def test_password_change_invalid_new_password_is_audited(client, logged_in):
+    user = logged_in("alice", PASSWORD)
+    response = client.post(
+        "/profile/password",
+        data={
+            "current_password": PASSWORD,
+            "new_password": "short",
+            "confirm_password": "short",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert b"at least 10 characters" in response.data
+
+    entry = (
+        LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSWORD)
+        .order_by(LoginLog.id.desc())
+        .first()
+    )
+    assert entry is not None
+    assert entry.success is False
+    assert entry.detail == "invalid_input"
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id,
+        event_type="failed_login",
+        details="invalid_input",
+    ).one()
+    assert event.details == "invalid_input"
+
+
 def test_successful_password_login_creates_security_event(client, make_user):
     user = make_user("alice", PASSWORD)
     response = client.post(

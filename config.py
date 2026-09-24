@@ -131,8 +131,8 @@ class BaseConfig:
     # -- Face recognition --------------------------------------------------
     #: Cosine DISTANCE threshold.  distance = 1 - cosine_similarity, so it runs
     #: from 0.0 (identical) to 2.0 (opposite).  A candidate is only accepted
-    #: when its distance is <= this value.  Lower = stricter.  See README1.md
-    #: section "Tuning the threshold" for how to pick this with real data.
+    #: when its distance is <= this value.  Lower = stricter.  Use
+    #: verify/tune_threshold.py to choose a value from real data.
     FACE_DISTANCE_THRESHOLD: float = _env_float("FACE_DISTANCE_THRESHOLD", 0.50)
     #: The best match must beat the best match belonging to *another* user by
     #: at least this much distance, otherwise the attempt is rejected as
@@ -163,7 +163,7 @@ class BaseConfig:
     #: is measured directly) or "buffalo_sc" (16 MB, detection + recognition
     #: only). Both produce 512-dimension embeddings, so the storage format and
     #: the distance maths are identical; only accuracy differs.
-    #: See README1.md, "Choosing a model pack".
+    #: See insightface_model/README.md for model-pack setup.
     INSIGHTFACE_MODEL: str = os.environ.get("INSIGHTFACE_MODEL", "buffalo_l")
     #: Where InsightFace looks for (and downloads) model packs. It expects a
     #: "models/<pack name>/" folder underneath.  Leave blank to use the
@@ -199,7 +199,7 @@ class BaseConfig:
     #: Measured against buffalo_l's true pose on a near-frontal face, 75.0
     #: over-reads small angles, which makes the turn challenge lenient. Raise
     #: LIVENESS_YAW_THRESHOLD to about 30 on buffalo_sc, or lower this scale,
-    #: if you want the same strictness as buffalo_l. README1.md section 9.1.
+    #: if you want the same strictness as buffalo_l.
     LIVENESS_KPS_YAW_SCALE: float = _env_float("LIVENESS_KPS_YAW_SCALE", 75.0)
     #: How many consecutive frames may fail a challenge before the whole
     #: attempt is abandoned (stops an attacker from grinding the check).

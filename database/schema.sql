@@ -77,8 +77,8 @@ CREATE TABLE IF NOT EXISTS face_data (
     user_id       INTEGER     NOT NULL,
     -- A JSON array of 512 float32 values, L2-normalised.
     -- TEXT keeps the application portable and matches the column that already
-    -- exists in older FaceLogin databases. See README1.md, "Scaling the face
-    -- search", for the pgvector upgrade path.
+    -- exists in older FaceLogin databases. See models/face_data.py for the
+    -- possible pgvector upgrade path.
     face_encoding TEXT        NOT NULL,
     embedding_dim INTEGER     NOT NULL DEFAULT 512,
     model_name    VARCHAR(64) NOT NULL DEFAULT 'buffalo_l',

@@ -21,7 +21,7 @@ If you later outgrow a linear scan, switch the column to ``vector(512)`` from
 the `pgvector <https://github.com/pgvector/pgvector>`_ extension.  The rest of
 the application does not care: everything goes through
 :class:`services.face_index.EmbeddingIndex`, and only that class has to change.
-See README1.md, "Scaling the face search".
+See services/face_index.py for the current search implementation.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@
 #  Every package here installs from a prebuilt wheel on Windows, macOS and
 #  Linux. No compiler needed. This file alone gets the whole application
 #  running: accounts, password sign-in, dashboard, login history, profile,
-#  the database, CSRF, rate limiting and all 91 tests.
+#  the database, CSRF, rate limiting and the automated tests.
 #
 #      python -m venv venv
 #      venv\Scripts\activate            (Windows)
@@ -23,8 +23,8 @@
 #      pip install -r requirements-face.txt
 #
 #  If that one fails, the application still runs -- password sign-in works and
-#  the face endpoints answer "Face sign-in is unavailable". See README1.md,
-#  "Installing the face stack on Windows", for the three ways to fix it.
+#  the face endpoints answer "Face sign-in is unavailable". See
+#  requirements-face.txt for installation guidance.
 #
 #  NOTE for Python 3.13 users: onnxruntime wheels lag behind. Use 3.11 or 3.12.
 # ===========================================================================

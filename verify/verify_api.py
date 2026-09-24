@@ -16,7 +16,7 @@ delete it yourself if you want to.
     python verify/verify_api.py http://127.0.0.1:8000
 
 It does not touch the camera and does not enrol a face -- that part needs a
-real webcam and a human, and is covered by the manual checklist in README1.md.
+real webcam and a human; see verify/README.md for manual verification.
 """
 
 from __future__ import annotations

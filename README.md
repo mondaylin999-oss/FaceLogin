@@ -223,11 +223,11 @@ themselves, because they are not kept (see the next section). From here you can:
 | Your username | Yes | Exactly what you typed. |
 | Your password | **No** | Only a scrambled, one-way version. It cannot be turned back into your password — not by anyone, including whoever runs the site. |
 | Photos of your face | **No** | The snapshots are processed and thrown away.\* |
-| A measurement of your face | Yes | A list of 512 numbers describing the shape and proportions of your face. It cannot be turned back into a photograph. |
+| A measurement of your face | Yes | A 512-number biometric embedding. It is not a photograph, but it is sensitive data and must be protected. |
 | Your sign-ins | Yes | Time, method, success or failure, IP address, and which browser you used. |
 
 \* Unless whoever runs this particular installation has deliberately turned on
-audit images. The **[Privacy page](/privacy)** on the site itself tells you
+audit images. The **Privacy page** on the deployed site tells you
 which setting is in force where you are.
 
 **What never leaves the server:** your face measurement, anybody else's face
@@ -246,8 +246,9 @@ You can remove your face from the system whenever you like.
 3. Select **Delete my face data**.
 4. Enter your password to confirm.
 
-Every face measurement on your account is deleted immediately and permanently.
-There is no undo and no backup copy waiting somewhere.
+Every face measurement on your account is deleted from the active database.
+Existing database backups may retain a copy until their retention period ends;
+ask the site operator about its backup policy.
 
 **Your account survives.** You sign in with your password from then on, your
 login history is untouched, and you can register a new face any time.
@@ -329,15 +330,14 @@ useful to them.
 
 ## 12. Getting help
 
-- The **[Privacy page](/privacy)** on the site answers the data questions in
+- The **Privacy page** on the deployed site answers the data questions in
   full, including which settings this particular installation uses.
 - If you are locked out completely — you have forgotten your password and the
   camera will not recognise you — whoever runs the site can reset your
   password. There is no self-service password reset by design: an email-based
   reset would be a second way into every account.
-- If you run this site yourself, or you want to know how any of it works,
-  **[README1.md](README1.md)** has the whole story: the architecture, the
-  security model, the database design, and how to tune recognition.
+- If you run this site yourself, see the [deployment guide](deploy/README.md),
+  [architecture overview](docs/architecture.md), and [verification guide](verify/README.md).
 
 ---
 

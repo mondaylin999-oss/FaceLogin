@@ -24,8 +24,8 @@
         <dd>
             Stored as a <strong>face embedding</strong>: a list of {{ 512 }} numbers produced by
             the {{ model }} recognition model. The numbers describe the geometry of your face
-            in a way a computer can compare. They are not a photograph and cannot be turned
-            back into one.
+            in a way a computer can compare. They are not a photograph, but are
+            sensitive biometric data and must be protected.
             {% if store_images %}
                 <br><br>
                 <span class="badge badge-warn">This installation also keeps face crops</span>
@@ -98,8 +98,10 @@
         Sign in, open your <a href="{{ url_for('dashboard.profile') }}">profile</a>, and select
         <strong>Delete my face data</strong>. You will be asked for your password. Every
         embedding on your account{% if store_images %}, and every stored crop,{% endif %}
-        is deleted immediately and permanently. Your account keeps working — you sign in
-        with your password from then on, and you can enrol a new face whenever you like.
+        is deleted from the active database. Existing backups may retain a copy
+        until their retention period ends; ask the site operator about backup
+        retention. Your account keeps working — you sign in with your password
+        from then on, and you can enrol a new face whenever you like.
     </p>
     <p class="mb-0">
         Deleting the whole account deletes the face data with it: the foreign keys are

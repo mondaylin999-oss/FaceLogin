@@ -136,7 +136,7 @@ class FaceService:
             except Exception as exc:  # pragma: no cover - environment dependent
                 raise RuntimeError(
                     "InsightFace is not installed. Run: pip install -r requirements-face.txt "
-                    "(on Windows this needs a C++ compiler -- see README1.md section 2.1). "
+                    "(see requirements-face.txt for platform guidance). "
                     f"Password sign-in works without it. Import error: {type(exc).__name__}: {exc}"
                 ) from exc
 

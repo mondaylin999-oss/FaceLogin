@@ -6,7 +6,7 @@ one passed.
 | Script | Needs | What it proves |
 |---|---|---|
 | `verify_setup.py` | nothing running | Python, packages, `.env`, PostgreSQL connection, schema, InsightFace model, folder permissions |
-| `pytest` (project root) | nothing running | 91 automated tests: models, auth, face pipeline, liveness, CSRF, rate limiting |
+| `pytest` (project root) | nothing running | Automated tests for models, authentication, sessions, face pipeline, liveness, CSRF, and rate limiting |
 | `verify_api.py` | the app running | The real HTTP routes, session handling and access control, over the network |
 | `tune_threshold.py` | photos of real people | The right `FACE_DISTANCE_THRESHOLD` for **your** camera and lighting |
 
@@ -60,7 +60,9 @@ name leaks into a page. It leaves the test account in the database and tells
 you the SQL to remove it.
 
 It deliberately does **not** enrol a face: that needs a real camera and a real
-person. Use the manual checklist in `README1.md` for that part.
+person. Before using face sign-in in production, manually test enrollment,
+successful recognition, rejection of another person, and the password fallback
+with the actual camera and lighting you will use.
 
 ## 4. `tune_threshold.py` — the number that matters most
 

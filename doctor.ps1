@@ -115,8 +115,7 @@ if ($faceCode -ne 0) {
     Log "        venv\Scripts\activate"
     Log "        pip install \"insightface>=1.0.1\" onnxruntime"
     Log ""
-    Log "  Other options: conda install -c conda-forge insightface, or see"
-    Log "  README1.md section 2.1."
+    Log "  See requirements-face.txt for installation guidance."
     Log "  ----------------------------------------------------------------"
 }
 

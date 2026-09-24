@@ -20,8 +20,7 @@ token.
 
 .. warning::
    Because the store is per-process, a multi-worker deployment needs sticky
-   sessions (``ip_hash`` in nginx) or a shared backend.  README1.md, section
-   "Deploying with more than one worker", spells this out.
+   sessions (``ip_hash`` in nginx) or a shared backend. See deploy/README.md.
 
 .. warning::
    **This is not full anti-spoofing.**  A head-turn challenge defeats a

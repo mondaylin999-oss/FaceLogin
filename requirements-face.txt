@@ -23,8 +23,7 @@
 #  Verified working: insightface 1.0.1 + onnxruntime 1.25.0, buffalo_sc and
 #  buffalo_l, FaceAnalysis / prepare / get / normed_embedding / kps unchanged.
 #
-#  If you are stuck on 0.7.3 for some other reason, README1.md section 2.1
-#  lists the three ways to get it built.
+#  If you must use 0.7.3, install the required C++ build tools first.
 # ===========================================================================
 
 # Pure-Python wheel from 1.0.0 onwards -- this is what avoids the compiler.
@@ -47,4 +46,4 @@ requests>=2.31.0
 #     python verify/download_model.py buffalo_sc     # 16 MB, fast
 #     python verify/download_model.py buffalo_l      # 326 MB, most accurate
 #
-# See README1.md, "Choosing a model pack".
+# See insightface_model/README.md for model-pack setup.

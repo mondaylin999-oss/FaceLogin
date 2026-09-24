@@ -1,8 +1,7 @@
 # Deploying FaceLogin
 
-`python app.py` runs Flask's development server. It is single-threaded, prints
-tracebacks, and is not built to face the internet. This folder is about what to
-do instead.
+`python app.py` runs Flask's development server. It is not built to face the
+internet. This folder is about what to do instead.
 
 Before anything else, understand the one constraint that shapes every choice
 below:
@@ -127,7 +126,8 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO facelogin;
 
 Then `DATABASE_URL=postgresql://facelogin:...@localhost:5432/face_login`.
 Note the role has no `DROP` and no `CREATE TABLE`: schema changes are done
-deliberately, by you, with `flask db upgrade` under a different role.
+deliberately, by you, using the versioned SQL in `supabase/migrations/` or
+`database/schema.sql` for a new standalone installation.
 
 Back up on a schedule. The face embeddings are not recoverable — if you lose
 them every user has to re-enrol.

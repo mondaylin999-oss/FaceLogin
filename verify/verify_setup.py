@@ -97,8 +97,7 @@ def check_packages() -> None:
             record(WARN, f"{package} is missing",
                    f"{exc}\nPassword sign-in will still work; face sign-in will not.\n"
                    "Fix:  pip install -r requirements-face.txt\n"
-                   "If that fails to BUILD on Windows, see README1.md, "
-                   "'Installing the face stack on Windows'.")
+                   "If that fails to build on Windows, see requirements-face.txt.")
 
 
 def check_env_file() -> None:

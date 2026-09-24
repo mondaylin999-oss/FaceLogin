@@ -13,8 +13,7 @@ Linux (gunicorn)::
 .. note::
    With more than one worker, put nginx in front with ``ip_hash`` (sticky
    sessions) or the liveness challenge state will not be found on the worker
-   that handles the next frame.  README1.md, "Deploying with more than one
-   worker", explains the options.
+   that handles the next frame. See deploy/README.md for the options.
 """
 
 from app import create_app

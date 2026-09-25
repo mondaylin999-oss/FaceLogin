@@ -75,6 +75,7 @@ def create_app(
         safe_db_label(app.config["SQLALCHEMY_DATABASE_URI"]),
         app.config["LIVENESS_ENABLED"],
         app.config["FACE_DISTANCE_THRESHOLD"],
+        extra={"event": "application.started"},
     )
 
     if app.config["FACE_EAGER_LOAD"] and not app.config["TESTING"]:

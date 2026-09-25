@@ -65,6 +65,7 @@ def record_login(
         getattr(user, "id", None),
         method,
         f" ({detail})" if detail else "",
+        extra={"event": "authentication.attempt", "audit_user_id": getattr(user, "id", None)},
     )
     return entry
 

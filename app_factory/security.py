@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from flask import Flask, current_app, jsonify, render_template, request, session
+import logging
+
+from flask import Flask, current_app, g, jsonify, render_template, request, session
 from flask_login import current_user, logout_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
 from extensions import db
+from app_factory.logging_setup import ensure_request_log_context
 from services.domain_models import ApiError
 from services.exceptions import AppError
 from utils.security import generate_csp_nonce
@@ -24,6 +27,10 @@ def wants_json() -> bool:
 
 def register_request_hooks(app: Flask) -> None:
     @app.before_request
+    def _start_request_log_context() -> None:
+        ensure_request_log_context()
+
+    @app.before_request
     def _assign_csp_nonce() -> None:
         request.csp_nonce = generate_csp_nonce()  # type: ignore[attr-defined]
 
@@ -36,6 +43,20 @@ def register_request_hooks(app: Flask) -> None:
         if not session_service.validate_and_touch(current_user):
             logout_user()
             session.clear()
+
+    @app.after_request
+    def _log_completed_request(response):
+        ensure_request_log_context()
+        response.headers["X-Request-ID"] = g.request_id
+        logging.getLogger("facelogin.http").info(
+            "HTTP request completed",
+            extra={
+                "event": "http.request.completed",
+                "method": request.method,
+                "status_code": response.status_code,
+            },
+        )
+        return response
 
     @app.context_processor
     def _template_globals() -> dict:
@@ -105,7 +126,7 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(CSRFError)
     def csrf_error(error: CSRFError):
-        logger.warning("CSRF failure on %s: %s", request.path, error.description)
+        logger.warning("CSRF validation failed", extra={"event": "security.csrf_failed"})
         return respond(
             400,
             "Your session expired. Please reload the page and try again.",
@@ -115,7 +136,10 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(AppError)
     def app_error(error: AppError):
-        logger.warning("Application error on %s: %s (%s)", request.path, error.safe_message, error.code)
+        logger.warning(
+            "Application request failed",
+            extra={"event": "application.error", "error_type": error.code},
+        )
         title = {
             400: "Bad request",
             401: "Sign in required",
@@ -136,7 +160,10 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(SQLAlchemyError)
     def database_error(error: SQLAlchemyError):
         db.session.rollback()
-        logger.exception("Database error on %s", request.path)
+        logger.exception(
+            "Database request failed",
+            extra={"event": "database.error", "error_type": type(error).__name__},
+        )
         return respond(
             503,
             "The database is unavailable right now. Please try again shortly.",
@@ -150,7 +177,10 @@ def register_error_handlers(app: Flask) -> None:
         if isinstance(error, HTTPException):
             return error
         db.session.rollback()
-        logger.exception("Unhandled error on %s", request.path)
+        logger.exception(
+            "Unhandled request error",
+            extra={"event": "application.unhandled_error", "error_type": type(error).__name__},
+        )
         if app.debug:
             raise error
         return respond(

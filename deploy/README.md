@@ -168,6 +168,10 @@ WantedBy=multi-user.target
 
 ## 6. Before you call it live
 
+- [ ] Logs are collected from stdout as one JSON object per line. Correlate
+      requests using `X-Request-ID` and the `request_id` log field; `route` is
+      a route template, not a URL with query parameters. `user_identifier` is
+      a keyed pseudonym, not a username or database ID.
 - [ ] `SECRET_KEY` is a fresh random value, different from development.
 - [ ] `.env` is not in the repository (`git log --all -- .env` returns nothing).
 - [ ] `FLASK_ENV=production` and `FLASK_DEBUG=0`.

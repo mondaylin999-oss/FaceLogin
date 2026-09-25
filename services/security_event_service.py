@@ -39,5 +39,11 @@ def record_security_event(
     except SQLAlchemyError:
         return None
 
-    logger.info("Security event: type=%s user_id=%s details=%s", event_type, getattr(user, "id", None), details)
+    logger.info(
+        "Security event recorded: type=%s user_id=%s details=%s",
+        event_type,
+        getattr(user, "id", None),
+        details,
+        extra={"event": "security.event", "audit_user_id": getattr(user, "id", None)},
+    )
     return entry

@@ -4,20 +4,15 @@ import json
 import logging
 import logging.handlers
 import os
-import re
 import sys
 import time
-import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
 from flask import g, has_request_context, request, session
 
-
-_SENSITIVE_VALUE = re.compile(
-    r"\b(user_id|password|token|secret|authorization)=([^\s,)]+)", re.IGNORECASE
-)
+from app_factory.log_redaction import SensitiveLogFilter, redact_text
 
 
 def ensure_request_log_context() -> None:
@@ -36,10 +31,12 @@ class JsonLogFormatter(logging.Formatter):
         super().__init__()
         self._secret_key = str(secret_key).encode("utf-8")
         self._deployment = deployment
+        self.redaction_filter = SensitiveLogFilter(secret_key)
 
     def format(self, record: logging.LogRecord) -> str:
+        self.redaction_filter.filter(record)
         request_id = route = user_identifier = latency_ms = None
-        user_id = getattr(record, "audit_user_id", None)
+        user_identifier = getattr(record, "safe_user_identifier", None)
         if has_request_context():
             ensure_request_log_context()
             request_id = getattr(g, "request_id", None)
@@ -47,15 +44,15 @@ class JsonLogFormatter(logging.Formatter):
             started_at = getattr(g, "request_started_at", None)
             if started_at is not None:
                 latency_ms = round((time.perf_counter() - started_at) * 1000, 2)
-            if user_id is None:
-                user_id = session.get("_user_id")
+            user_id = session.get("_user_id") if user_identifier is None else None
+        else:
+            user_id = None
         if user_id is not None:
             digest = hmac.new(
                 self._secret_key, str(user_id).encode("utf-8"), hashlib.sha256
             ).hexdigest()
             user_identifier = f"u_{digest[:16]}"
 
-        message = _SENSITIVE_VALUE.sub(lambda match: f"{match.group(1)}=[redacted]", record.getMessage())
         payload = {
             "timestamp": datetime.fromtimestamp(record.created, timezone.utc)
             .isoformat(timespec="milliseconds")
@@ -68,19 +65,14 @@ class JsonLogFormatter(logging.Formatter):
             "deployment": self._deployment,
             "user_identifier": user_identifier,
             "logger": record.name,
-            "message": message,
+            "message": redact_text(record.getMessage()),
         }
         for key in ("method", "status_code", "error_type"):
             value = getattr(record, key, None)
             if value is not None:
                 payload[key] = value
-        if record.exc_info and "error_type" not in payload:
-            payload["error_type"] = record.exc_info[0].__name__
-        if record.exc_info and record.exc_info[2]:
-            payload["stack"] = [
-                {"file": Path(frame.filename).name, "line": frame.lineno, "function": frame.name}
-                for frame in traceback.extract_tb(record.exc_info[2])
-            ]
+        if getattr(record, "safe_stack", None):
+            payload["stack"] = record.safe_stack
         return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -97,9 +89,16 @@ def configure_logging(app) -> None:
     for handler in list(root.handlers):
         if getattr(handler, "_facelogin", False):
             root.removeHandler(handler)
+            handler.close()
+        else:
+            for existing_filter in list(handler.filters):
+                if getattr(existing_filter, "_facelogin_redaction", False):
+                    handler.removeFilter(existing_filter)
+            handler.addFilter(fmt.redaction_filter)
 
     console = logging.StreamHandler(sys.stdout)
     console.setFormatter(fmt)
+    console.addFilter(fmt.redaction_filter)
     console.setLevel(level)
     console._facelogin = True  # type: ignore[attr-defined]
     root.addHandler(console)
@@ -111,6 +110,7 @@ def configure_logging(app) -> None:
             log_dir / "facelogin.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8"
         )
         file_handler.setFormatter(fmt)
+        file_handler.addFilter(fmt.redaction_filter)
         file_handler.setLevel(level)
         file_handler._facelogin = True  # type: ignore[attr-defined]
         root.addHandler(file_handler)

@@ -54,7 +54,7 @@ def test_transactional_commits_and_rolls_back(db, caplog):
             db.session.add(duplicate)
 
     assert User.query.filter_by(username="alice").count() == 1
-    assert "creating a duplicate user" in caplog.text
+    assert "Database error while [REDACTED]" in caplog.text
 
 
 def test_indexes_exist_on_hot_columns(db):

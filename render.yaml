@@ -11,7 +11,7 @@ services:
       python verify/download_model.py buffalo_sc
     startCommand: |
       waitress-serve --listen=0.0.0.0:$PORT wsgi:app
-    healthCheckPath: /api/health
+    healthCheckPath: /api/ready
     autoDeploy: true
     envVars:
       - key: FLASK_ENV

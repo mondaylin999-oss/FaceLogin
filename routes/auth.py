@@ -24,7 +24,7 @@ from flask_login import current_user, login_required, logout_user
 from extensions import limiter
 from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
-from services.health_service import get_health_status
+from services.health_service import is_application_ready
 from services.security_event_service import record_security_event
 from utils.responses import fail, ok
 from utils.security import is_safe_redirect_target
@@ -166,10 +166,23 @@ def logout_get():
 
 
 @bp.route("/api/health", methods=["GET"])
+@bp.route("/api/ready", methods=["GET"])
+@limiter.exempt
 def health():
-    """Return coarse-grained readiness for app, database, model, and storage."""
-    status = get_health_status(current_app)
-    payload = status.to_dict()
-    if not status.ok:
-        return fail("Application is not ready.", status=503, code="not_ready", **payload)
-    return ok("Application is healthy.", **payload)
+    """Public readiness, with no dependency names or diagnostic details."""
+    from flask import jsonify
+    ready = is_application_ready(current_app)
+    response = jsonify({"status": "ready" if ready else "not_ready"})
+    response.status_code = 200 if ready else 503
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@bp.route("/api/live", methods=["GET"])
+@limiter.exempt
+def liveness_probe():
+    """Process responsiveness only: no database, filesystem or model access."""
+    from flask import jsonify
+    response = jsonify({"status": "alive"})
+    response.headers["Cache-Control"] = "no-store"
+    return response

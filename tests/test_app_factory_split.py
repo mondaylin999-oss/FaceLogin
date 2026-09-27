@@ -140,7 +140,7 @@ def test_resolve_feature_flags_respects_runtime_capabilities():
     assert flags.to_dict()["experimental"] is False
 
 
-def test_get_health_status_reports_app_database_model_and_storage_readiness(app):
+def test_get_health_status_reports_app_database_model_and_storage_readiness(app, detector):
     health = get_health_status(app)
 
     assert health.app is True
@@ -150,7 +150,8 @@ def test_get_health_status_reports_app_database_model_and_storage_readiness(app)
     assert health.ok is True
     assert health.to_dict()["database"] is True
 
-    app.config["INSIGHTFACE_ROOT"] = "/this/path/does/not/exist"
+    from services.face_service import get_face_service
+    get_face_service(app.config)._analysis = None
     failing = get_health_status(app)
     assert failing.model is False
     assert failing.ok is False
@@ -206,19 +207,14 @@ def test_architecture_doc_documents_backend_boundaries():
         assert marker in text
 
 
-def test_health_route_exposes_runtime_readiness(app):
+def test_health_route_exposes_only_readiness(app):
     client = app.test_client()
 
     response = client.get("/api/health")
     payload = response.get_json()
 
     assert response.status_code == 200
-    assert payload["success"] is True
-    assert payload["ok"] is True
-    assert payload["app"] is True
-    assert "database" in payload
-    assert "model" in payload
-    assert "storage" in payload
+    assert payload == {"status": "ready"}
 
 
 def test_health_route_rejects_missing_required_table(app, db):
@@ -230,11 +226,7 @@ def test_health_route_rejects_missing_required_table(app, db):
     payload = response.get_json()
 
     assert response.status_code == 503
-    assert payload["success"] is False
-    assert payload["ok"] is False
-    assert payload["database"] is False
-    assert payload["code"] == "not_ready"
-    assert "security_events" not in payload["message"]
+    assert payload == {"status": "not_ready"}
 
 
 def test_health_route_rejects_missing_required_column(app, db):
@@ -245,5 +237,4 @@ def test_health_route_rejects_missing_required_column(app, db):
     payload = response.get_json()
 
     assert response.status_code == 503
-    assert payload["database"] is False
-    assert payload["success"] is False
+    assert payload == {"status": "not_ready"}

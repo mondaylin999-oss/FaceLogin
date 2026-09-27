@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -64,10 +65,11 @@ def _model_ready(app) -> bool:
     if config is None:
         return False
 
-    model_root = str(config.get("INSIGHTFACE_ROOT") or "").strip()
-    if not model_root:
-        return True
-    return Path(model_root).exists() and Path(model_root).is_dir()
+    from services.face_service import get_face_service
+    try:
+        return bool(get_face_service(config).is_loaded)
+    except Exception:
+        return False
 
 
 def _storage_ready(app) -> bool:
@@ -101,3 +103,30 @@ def get_health_status(app) -> HealthStatus:
         model=model_ok,
         storage=storage_ok,
     )
+
+
+def is_application_ready(app) -> bool:
+    """Check required dependencies without loading models or exposing details."""
+    try:
+        if not _database_ready(app):
+            return False
+        if app.config.get("RATELIMIT_ENABLED", True):
+            from extensions import limiter
+            if not limiter.storage.check():
+                return False
+        if app.config.get("READINESS_REQUIRE_FACE_MODEL", True) and not _model_ready(app):
+            return False
+        if app.config.get("STORE_FACE_IMAGES", False):
+            path = Path(app.config["UPLOAD_FOLDER"])
+            # Probe actual writes, not just permissions; removes only this probe.
+            with tempfile.TemporaryFile(dir=path) as probe:
+                probe.write(b"readiness")
+                probe.flush()
+                probe.seek(0)
+                if probe.read() != b"readiness":
+                    return False
+        return True
+    except Exception:
+        # Driver, backend and filesystem messages can contain credentials.
+        # Readiness never echoes them or enables exception/debug output.
+        return False

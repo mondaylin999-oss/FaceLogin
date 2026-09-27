@@ -58,6 +58,7 @@ class BaseConfig:
     """Settings shared by every environment."""
 
     METRICS_TOKEN = os.environ.get("METRICS_TOKEN", "")
+    READINESS_REQUIRE_FACE_MODEL = _env_bool("READINESS_REQUIRE_FACE_MODEL", True)
 
     # -- Paths -------------------------------------------------------------
     BASE_DIR: Path = BASE_DIR
@@ -265,6 +266,7 @@ class TestingConfig(BaseConfig):
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
     FACE_EAGER_LOAD = False
+    READINESS_REQUIRE_FACE_MODEL = False
     LIVENESS_ENABLED = False
     STORE_FACE_IMAGES = False
     SECURITY_HEADERS_ENABLED = True

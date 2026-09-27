@@ -36,6 +36,8 @@ def register_request_hooks(app: Flask) -> None:
 
     @app.before_request
     def _validate_database_session() -> None:
+        if request.endpoint in {"auth.health", "auth.liveness_probe"}:
+            return
         if not current_user.is_authenticated:
             return
         from services import session_service

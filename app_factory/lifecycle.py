@@ -21,10 +21,8 @@ def preload_face_model(app) -> None:
     try:
         get_face_service(app.config).load()
     except Exception as exc:  # pragma: no cover - environment dependent
-        import logging
-
-        logger = logging.getLogger("facelogin")
-        logger.error(
-            "Face recognition is NOT available: %s\n"
-            "Password sign-in still works. Fix the model, then restart.", exc,
+        from startup_errors import classify_startup_failure, report_startup_failure
+        failure = classify_startup_failure(exc, "model")
+        app.extensions.setdefault("facelogin.startup_warnings", []).append(
+            report_startup_failure(failure, fatal=False)
         )

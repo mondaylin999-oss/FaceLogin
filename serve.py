@@ -6,9 +6,11 @@ import signal
 from threading import Event
 from time import monotonic
 
-from waitress import create_server, wasyncore
+from startup_errors import StartupFailure, report_startup_failure, startup_phase
 
-from app_factory.shutdown import close_database_pools
+with startup_phase("dependency"):
+    from waitress import create_server, wasyncore
+    from app_factory.shutdown import close_database_pools
 
 
 def shutdown_server(app, server, timeout):
@@ -51,13 +53,24 @@ def shutdown_server(app, server, timeout):
 
 
 def main():
-    from app import create_app
+    with startup_phase("dependency"):
+        from app import create_app
     app = create_app("production")
-    timeout = float(os.environ.get("SHUTDOWN_GRACE_SECONDS", "20"))
-    if not 0 < timeout <= 300:
-        raise ValueError("SHUTDOWN_GRACE_SECONDS must be between 0 and 300")
-    server = create_server(app, host=os.environ.get("HOST", "0.0.0.0"),
-                           port=int(os.environ.get("PORT", "8000")))
+    with startup_phase("configuration"):
+        timeout = float(os.environ.get("SHUTDOWN_GRACE_SECONDS", "20"))
+        if not 0 < timeout <= 300:
+            raise ValueError("Invalid shutdown grace period")
+        port = int(os.environ.get("PORT", "8000"))
+        if not 0 <= port <= 65535:
+            raise ValueError("Invalid listener port")
+    with startup_phase("database"), app.app_context():
+        from services.health_service import _database_ready
+        if not _database_ready(app):
+            failure = StartupFailure("database")
+            report_startup_failure(failure)
+            raise failure from None
+    with startup_phase("configuration"):
+        server = create_server(app, host=os.environ.get("HOST", "0.0.0.0"), port=port)
     stopping = Event()
     previous = {}
 

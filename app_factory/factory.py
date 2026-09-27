@@ -22,12 +22,14 @@ from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
 from services.metrics import configure_metrics
 from app_factory.shutdown import configure_shutdown
+from startup_errors import startup_call, startup_phase
 from app_factory.routes import register_blueprints
 from app_factory.security import register_error_handlers, register_request_hooks
 
 logger = logging.getLogger("facelogin")
 
 
+@startup_phase("dependency")
 def create_app(
     config_name: str | None = None,
     overrides: dict | None = None,
@@ -39,16 +41,17 @@ def create_app(
     face-recognition, database, clock, random, and storage implementations.
     """
     app = Flask("app", instance_relative_config=False)
-    config_class = get_config(config_name)
-    app.config.from_object(config_class)
-    if overrides:
-        app.config.update(overrides)
+    with startup_phase("configuration"):
+        config_class = get_config(config_name)
+        app.config.from_object(config_class)
+        if overrides:
+            app.config.update(overrides)
 
-    app_dependencies = AppDependencies.from_mapping(dependencies)
+    app_dependencies = startup_call("configuration", AppDependencies.from_mapping, dependencies)
     app_dependencies.apply_to_config(app.config)
     app.extensions["facelogin.dependencies"] = app_dependencies
 
-    runtime = resolve_runtime_context(app.config, app.config, app.name)
+    runtime = startup_call("configuration", resolve_runtime_context, app.config, app.config, app.name)
     app.extensions["facelogin.runtime"] = runtime
     app.extensions["facelogin.environment"] = runtime.capabilities
     app.extensions["facelogin.features"] = runtime.feature_flags
@@ -58,18 +61,18 @@ def create_app(
     app.config["FEATURE_FLAGS"] = runtime.feature_flags.to_dict()
     app.config["APP_VERSION_METADATA"] = runtime.version.to_dict()
 
-    validate_secret_key(app)
-    validate_app_config(app)
-    configure_logging(app)
-    configure_sessions(app)
+    startup_call("configuration", validate_secret_key, app)
+    startup_call("configuration", validate_app_config, app)
+    startup_call("filesystem", configure_logging, app)
+    startup_call("configuration", configure_sessions, app)
     configure_metrics(app)
-    init_extensions(app)
-    register_blueprints(app)
+    startup_call("dependency", init_extensions, app)
+    startup_call("dependency", register_blueprints, app)
     register_error_handlers(app)
     register_request_hooks(app)
     register_cli(app)
 
-    ensure_runtime_lifecycle(app)
+    startup_call("filesystem", ensure_runtime_lifecycle, app)
     configure_shutdown(app)
 
     logger.info(

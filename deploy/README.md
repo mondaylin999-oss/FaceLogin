@@ -24,7 +24,9 @@ venv\Scripts\activate
 pip install waitress
 
 set FLASK_ENV=production
-waitress-serve --listen=127.0.0.1:8000 wsgi:app
+set HOST=127.0.0.1
+set PORT=8000
+python serve.py
 ```
 
 Then put a TLS terminator in front of it — IIS with URL Rewrite, nginx for

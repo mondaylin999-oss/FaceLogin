@@ -21,6 +21,7 @@ from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
 from services.metrics import configure_metrics
+from app_factory.shutdown import configure_shutdown
 from app_factory.routes import register_blueprints
 from app_factory.security import register_error_handlers, register_request_hooks
 
@@ -69,6 +70,7 @@ def create_app(
     register_cli(app)
 
     ensure_runtime_lifecycle(app)
+    configure_shutdown(app)
 
     logger.info(
         "FaceLogin started | env=%s | debug=%s | db=%s | liveness=%s | threshold=%.2f",

@@ -108,6 +108,9 @@ def get_health_status(app) -> HealthStatus:
 def is_application_ready(app) -> bool:
     """Check required dependencies without loading models or exposing details."""
     try:
+        controller = app.extensions.get("facelogin.shutdown")
+        if controller is not None and controller.draining:
+            return False
         if not _database_ready(app):
             return False
         if app.config.get("RATELIMIT_ENABLED", True):

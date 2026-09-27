@@ -4,7 +4,7 @@ WSGI entry point for production servers.
 Windows (waitress)::
 
     set FLASK_ENV=production
-    waitress-serve --listen=0.0.0.0:8000 wsgi:app
+    python serve.py
 
 Linux (gunicorn)::
 

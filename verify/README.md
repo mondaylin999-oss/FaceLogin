@@ -46,6 +46,10 @@ failures and synthetic cryptographic-verifier results. See the
 [service testing guide](../docs/testing.md) for the branch-coverage command,
 covered contracts, and explicit limits.
 
+For real-server database checks, see the
+[PostgreSQL integration guide](../docs/postgres-tests.md). These are opt-in,
+use a disposable local database, and also run in the dedicated CI workflow.
+
 ## 3. `verify_api.py` — the running application
 
 ```bash

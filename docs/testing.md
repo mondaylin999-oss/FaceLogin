@@ -50,6 +50,8 @@ excludes those lines.
 Passkey cryptographic verifiers are stubbed only in direct service tests; these
 prove service decisions and persistence, not signature validation or a real
 authenticator ceremony. In-memory SQLite does not prove PostgreSQL behavior or
-concurrent enrollment safety. Native model correctness, real-camera liveness,
+concurrent enrollment safety. [PostgreSQL integration](postgres-tests.md) provides
+separate real-server checks; it does not prove concurrent enrollment safety.
+Native model correctness, real-camera liveness,
 browser end-to-end tests, and production readiness remain separate checks.
 Coverage alone is not evidence that those systems work.

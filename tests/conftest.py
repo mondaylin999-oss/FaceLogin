@@ -1,16 +1,16 @@
 """
 Shared pytest fixtures.
 
-The whole suite runs against SQLite in memory and a **fake** InsightFace
-pipeline, so no PostgreSQL server, no model download and no webcam are needed.
-Only ``FaceService.detect`` is replaced -- JPEG decoding, the quality gates,
-the normalisation maths, the search index, the transactions and every HTTP
-route are the real code.
+By default, shared application fixtures use SQLite in memory. ``--postgres``
+switches those fixtures to isolated schemas on an explicitly configured local
+test database. Face tests use a fake detector; neither mode needs a model or
+webcam. Direct service tests also inject controlled dependency failures.
 """
 
 from __future__ import annotations
 
 import base64
+import os
 import sys
 from pathlib import Path
 
@@ -27,6 +27,43 @@ from extensions import db as _db  # noqa: E402
 from models.user import User  # noqa: E402
 from services import face_index, face_service  # noqa: E402
 from services.liveness import challenge_store  # noqa: E402
+from verify.postgres_testing import isolated_postgres_schema, validate_postgres_test_url  # noqa: E402
+
+
+def pytest_addoption(parser):
+    parser.addoption("--postgres", action="store_true", help="Use TEST_POSTGRES_URL with per-test schema isolation")
+
+
+def pytest_configure(config):
+    # Also protect tests that build their own testing app rather than using the
+    # shared fixture. Only database_config may select the PostgreSQL test URL.
+    from config import TestingConfig
+    TestingConfig.SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    TestingConfig.SQLALCHEMY_ENGINE_OPTIONS = {}
+    if config.getoption("--postgres"):
+        try:
+            validate_postgres_test_url(os.environ.get("TEST_POSTGRES_URL", ""))
+        except ValueError as error:
+            raise pytest.UsageError(str(error)) from None
+
+
+def pytest_collection_modifyitems(config, items):
+    if not config.getoption("--postgres"):
+        skip = pytest.mark.skip(reason="PostgreSQL integration requires --postgres and TEST_POSTGRES_URL")
+        for item in items:
+            if "postgres" in item.keywords:
+                item.add_marker(skip)
+
+
+@pytest.fixture
+def database_config(request):
+    if not request.config.getoption("--postgres"):
+        # Do not let a developer's TEST_DATABASE_URL redirect destructive
+        # create/drop test fixtures to their normal database.
+        yield {"SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:", "SQLALCHEMY_ENGINE_OPTIONS": {}}
+        return
+    with isolated_postgres_schema(os.environ["TEST_POSTGRES_URL"]) as overrides:
+        yield overrides
 
 
 # ---------------------------------------------------------------------- #
@@ -123,9 +160,9 @@ def centered_bbox(width=640, height=480, ratio=0.45):
 # Application fixtures                                                   #
 # ---------------------------------------------------------------------- #
 @pytest.fixture
-def app():
-    """A fresh application on an empty in-memory database."""
-    application = create_app("testing")
+def app(database_config):
+    """A fresh app on SQLite or one isolated PostgreSQL test schema."""
+    application = create_app("testing", overrides=database_config)
     application.config.update(
         WTF_CSRF_ENABLED=False,
         LIVENESS_ENABLED=False,
@@ -135,14 +172,17 @@ def app():
         FACE_MATCH_MARGIN=0.05,
     )
     with application.app_context():
-        _db.create_all()
-        yield application
-        _db.session.remove()
-        _db.drop_all()
-
-    face_index.reset_index()
-    face_service.reset_face_service()
-    challenge_store.clear()
+        try:
+            _db.create_all()
+            yield application
+        finally:
+            _db.session.remove()
+            if _db.engine.dialect.name == "sqlite":
+                _db.drop_all()
+            _db.engine.dispose()
+            face_index.reset_index()
+            face_service.reset_face_service()
+            challenge_store.clear()
 
 
 @pytest.fixture
@@ -153,7 +193,7 @@ def liveness_app(app):
 
 
 @pytest.fixture
-def strict_app():
+def strict_app(database_config):
     """An application with CSRF protection and rate limiting switched ON.
 
     Kept separate because every other test would otherwise have to carry a
@@ -164,6 +204,7 @@ def strict_app():
     application = create_app(
         "testing",
         overrides={
+            **database_config,
             "WTF_CSRF_ENABLED": True,
             "RATELIMIT_ENABLED": True,
             "RATELIMIT_LOGIN": "3 per minute",
@@ -177,15 +218,18 @@ def strict_app():
     limiter.reset()
 
     with application.app_context():
-        _db.create_all()
-        yield application
-        _db.session.remove()
-        _db.drop_all()
-
-    limiter.reset()
-    face_index.reset_index()
-    face_service.reset_face_service()
-    challenge_store.clear()
+        try:
+            _db.create_all()
+            yield application
+        finally:
+            _db.session.remove()
+            if _db.engine.dialect.name == "sqlite":
+                _db.drop_all()
+            _db.engine.dispose()
+            limiter.reset()
+            face_index.reset_index()
+            face_service.reset_face_service()
+            challenge_store.clear()
 
 
 @pytest.fixture

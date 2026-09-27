@@ -11,12 +11,13 @@ production secrets. There are no path filters or continue-on-error bypasses.
 | PostgreSQL integration tests | PostgreSQL 16/18; real SQL schema/migration validation followed by integration and concurrency tests |
 | Browser end-to-end tests | Real Chromium journeys and axe accessibility scans |
 
-Formatting initially covers domain_models.py and the new CI/migration test code.
-Ruff checks all repository Python for E9/F63/F7/F82 correctness rules. Mypy checks
-domain_models.py and ci_checks.py with untyped function bodies checked; imports
-outside that boundary are skipped and missing imports allowed. These are explicit
-starter boundaries, **not full-repository formatting or type safety**. Tasks
-136/137 expand them. Tool versions are pinned in requirements-ci.txt; transitive
+Formatting covers domain_models.py and CI, migration, and static-contract test code.
+Ruff checks all repository Python for E9/F63/F7/F82 correctness rules. Mypy now
+checks the [11-module gradual boundary](static-types.md), requiring typed functions
+and generic arguments, and cross-checking calls between selected modules. Legacy
+imports remain skipped; missing imports are not globally suppressed. This is
+**not full-repository formatting or type safety**. Task 137 expands formatting.
+Tool versions are pinned in requirements-ci.txt; transitive
 Python/runtime dependencies are not fully locked.
 
 Bandit gates medium/high severity with medium/high confidence, across application

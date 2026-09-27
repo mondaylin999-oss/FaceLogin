@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, TYPE_CHECKING
+from flask import Response
 
 if TYPE_CHECKING:
     from models.user import User
@@ -96,7 +97,7 @@ class ApiSuccess:
         body.update(self.payload)
         return body
 
-    def as_response(self):
+    def as_response(self) -> tuple[Response, int]:
         from flask import jsonify
 
         return jsonify(self.to_dict()), self.status
@@ -118,7 +119,7 @@ class ApiError:
         body.update(self.payload)
         return body
 
-    def as_response(self):
+    def as_response(self) -> tuple[Response, int]:
         from flask import jsonify
 
         return jsonify(self.to_dict()), self.status

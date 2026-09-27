@@ -1,6 +1,6 @@
 [tool.black]
 target-version = ['py310']
-include = '(services/domain_models\.py|verify/ci_checks\.py|tests/test_ci_checks\.py|tests/test_migrations\.py)$'
+include = '(services/domain_models\.py|verify/ci_checks\.py|tests/test_ci_checks\.py|tests/test_migrations\.py|tests/test_static_types\.py)$'
 
 [tool.ruff]
 target-version = 'py310'
@@ -12,9 +12,28 @@ select = ['E9', 'F63', 'F7', 'F82']
 
 [tool.mypy]
 python_version = '3.10'
-files = ['services/domain_models.py', 'verify/ci_checks.py']
+files = [
+  'services/domain_models.py', 'services/auth_service.py',
+  'services/login_service.py', 'models/user.py', 'models/login_log.py',
+  'routes/auth.py', 'config.py', 'app_factory/configuration.py',
+  'utils/transactions.py', 'utils/responses.py', 'verify/ci_checks.py',
+]
 check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_any_generics = true
 warn_unused_ignores = true
+follow_imports = 'normal'
+# Explicit targets still cross-check each other; remaining legacy modules are
+# not followed yet. Missing third-party imports are not suppressed globally.
+ignore_missing_imports = false
+
+[[tool.mypy.overrides]]
+module = ['app_factory.*', 'models.*', 'services.*', 'utils.*', 'routes.*',
+          'verify.*', 'extensions', 'startup_errors', 'app']
 follow_imports = 'skip'
-# Imports outside this initial typed boundary are not claimed as checked.
+# Explicit targets are always checked. Only unselected local imports are skipped;
+# installed typed Flask/SQLAlchemy modules keep their real types.
+
+[[tool.mypy.overrides]]
+module = ['flask_login', 'flask_login.*']
 ignore_missing_imports = true

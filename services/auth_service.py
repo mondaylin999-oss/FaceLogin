@@ -151,9 +151,9 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     response time does not reveal whether the account exists.
     """
     user = find_by_username(username)
-
-    if user is not None and _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
-        wait_seconds = max(1, int((_as_utc(user.locked_until) - _now_utc()).total_seconds()))
+    locked_until = _as_utc(user.locked_until) if user is not None else None
+    if user is not None and locked_until is not None and locked_until > _now_utc():
+        wait_seconds = max(1, int((locked_until - _now_utc()).total_seconds()))
         record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
         if current_app.config.get("LOGIN_LOCKOUT_REVEAL", True):
             return AuthResult(
@@ -172,7 +172,8 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
 
     if not password or not user.check_password(password):
         _record_failed_login(user)
-        if _as_utc(user.locked_until) and _as_utc(user.locked_until) > _now_utc():
+        locked_until = _as_utc(user.locked_until)
+        if locked_until is not None and locked_until > _now_utc():
             if current_app.config.get("LOGIN_LOCKOUT_REVEAL", True):
                 return AuthResult(
                     False,

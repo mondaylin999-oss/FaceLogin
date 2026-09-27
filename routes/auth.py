@@ -8,6 +8,8 @@ be done with a username and a password alone.
 from __future__ import annotations
 
 import logging
+from flask.typing import ResponseReturnValue
+from flask import Response
 
 from flask import (
     Blueprint,
@@ -53,7 +55,7 @@ def _after_login_target() -> str:
 # ---------------------------------------------------------------------- #
 @bp.route("/register", methods=["GET", "POST"])
 @limiter.limit(_register_limit, methods=["POST"])
-def register():
+def register() -> ResponseReturnValue:
     """Create an account, then send the user straight to face enrolment."""
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
@@ -86,7 +88,7 @@ def register():
 # ---------------------------------------------------------------------- #
 @bp.route("/login", methods=["GET", "POST"])
 @limiter.limit(_login_limit, methods=["POST"])
-def login():
+def login() -> ResponseReturnValue:
     """The landing page: choose face sign-in, or type a password."""
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
@@ -99,7 +101,7 @@ def login():
 
 @bp.route("/password-login", methods=["GET", "POST"])
 @limiter.limit(_login_limit, methods=["POST"])
-def password_fallback():
+def password_fallback() -> ResponseReturnValue:
     """Shown after face recognition fails. Same checks, different wording."""
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
@@ -114,7 +116,7 @@ def password_fallback():
     return _handle_password_login("password_fallback.html")
 
 
-def _handle_password_login(template: str):
+def _handle_password_login(template: str) -> ResponseReturnValue:
     """Shared POST handling for both password forms."""
     username = request.form.get("username", "")
     password = request.form.get("password", "")
@@ -144,7 +146,7 @@ def _handle_password_login(template: str):
 # ---------------------------------------------------------------------- #
 @bp.route("/logout", methods=["POST"])
 @login_required
-def logout():
+def logout() -> ResponseReturnValue:
     """End the session. POST only, so a stray link cannot sign anyone out."""
     user = current_user._get_current_object()
     user_id = current_user.get_id()
@@ -158,7 +160,7 @@ def logout():
 
 
 @bp.route("/logout", methods=["GET"])
-def logout_get():
+def logout_get() -> ResponseReturnValue:
     """A GET on /logout is not an action -- send the user somewhere sensible."""
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
@@ -168,7 +170,7 @@ def logout_get():
 @bp.route("/api/health", methods=["GET"])
 @bp.route("/api/ready", methods=["GET"])
 @limiter.exempt
-def health():
+def health() -> Response:
     """Public readiness, with no dependency names or diagnostic details."""
     from flask import jsonify
     ready = is_application_ready(current_app)
@@ -180,7 +182,7 @@ def health():
 
 @bp.route("/api/live", methods=["GET"])
 @limiter.exempt
-def liveness_probe():
+def liveness_probe() -> Response:
     """Process responsiveness only: no database, filesystem or model access."""
     from flask import jsonify
     response = jsonify({"status": "alive"})

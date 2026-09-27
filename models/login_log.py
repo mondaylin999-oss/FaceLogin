@@ -3,12 +3,22 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from typing import TypedDict
+from sqlalchemy.orm import Mapped
 
 from extensions import db
 
 
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+class LoginLogPayload(TypedDict):
+    id: int
+    login_time: str | None
+    method: str
+    success: bool
+    ip_address: str | None
 
 
 class LoginMethod:
@@ -35,23 +45,23 @@ class LoginLog(db.Model):
 
     __tablename__ = "login_logs"
 
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    user_id: Mapped[int | None] = db.Column(
         db.Integer,
         db.ForeignKey("users.id", ondelete="CASCADE"),
         nullable=True,  # NULL = a failed attempt for an unknown identity
         index=True,
     )
-    login_time = db.Column(
+    login_time: Mapped[datetime] = db.Column(
         db.DateTime(timezone=True), nullable=False, default=_utcnow, index=True
     )
-    login_method = db.Column(db.String(20), nullable=False)
-    success = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    login_method: Mapped[str] = db.Column(db.String(20), nullable=False)
+    success: Mapped[bool] = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
     #: Supports IPv6 (45 chars) plus room for a port.
-    ip_address = db.Column(db.String(64), nullable=True)
-    user_agent = db.Column(db.String(255), nullable=True)
+    ip_address: Mapped[str | None] = db.Column(db.String(64), nullable=True)
+    user_agent: Mapped[str | None] = db.Column(db.String(255), nullable=True)
     #: A short, non-sensitive reason for a failure, e.g. "no_match".
-    detail = db.Column(db.String(120), nullable=True)
+    detail: Mapped[str | None] = db.Column(db.String(120), nullable=True)
 
     user = db.relationship("User", back_populates="login_logs")
 
@@ -62,7 +72,7 @@ class LoginLog(db.Model):
         ),
     )
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> LoginLogPayload:
         """JSON-safe view used by the login-history page."""
         return {
             "id": self.id,

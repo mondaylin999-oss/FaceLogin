@@ -77,3 +77,6 @@ authentication, dashboard, profile, history, privacy and error pages in both the
 
 [Pull-request checks](ci-pipeline.md) combine quality, security, SQL migration,
 deployment input, PostgreSQL, and browser gates with explicit scope and limitations.
+
+[Static contracts](static-types.md) validate the expanded 11-module mypy boundary
+with positive and negative parse-only fixtures.

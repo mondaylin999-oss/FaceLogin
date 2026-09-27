@@ -3,6 +3,7 @@ import re
 import sys
 from datetime import timedelta
 from urllib.parse import urlparse
+from flask import Flask
 
 
 def _parse_rate_limit(value: str) -> tuple[int, str]:
@@ -19,7 +20,7 @@ def _parse_rate_limit(value: str) -> tuple[int, str]:
     return count, unit
 
 
-def validate_secret_key(app) -> None:
+def validate_secret_key(app: Flask) -> None:
     """Refuse to start with a missing or placeholder SECRET_KEY."""
     key = app.config.get("SECRET_KEY") or ""
     placeholder = key.strip() in {"", "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET", "changeme", "secret"}
@@ -41,7 +42,7 @@ def validate_secret_key(app) -> None:
         print("\n!! " + message.replace("\n", "\n!! ") + "\n", file=sys.stderr)
 
 
-def validate_app_config(app) -> None:
+def validate_app_config(app: Flask) -> None:
     """Validate startup configuration values that must be valid before a production app starts."""
     config = app.config
     if config.get("TESTING"):
@@ -124,7 +125,7 @@ def validate_app_config(app) -> None:
     return None
 
 
-def configure_sessions(app) -> None:
+def configure_sessions(app: Flask) -> None:
     """Translate the minutes-based config value into a timedelta."""
     app.permanent_session_lifetime = timedelta(
         minutes=max(1, int(app.config["PERMANENT_SESSION_LIFETIME_MINUTES"]))

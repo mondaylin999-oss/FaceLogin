@@ -14,6 +14,10 @@ from __future__ import annotations
 import logging
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
+from typing import TypedDict, cast
+from flask_sqlalchemy.pagination import Pagination
+from flask_sqlalchemy.query import Query as FlaskQuery
+from sqlalchemy.orm import Query
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -24,6 +28,20 @@ from utils.security import client_ip, client_user_agent
 from utils.transactions import transactional
 
 logger = logging.getLogger(__name__)
+
+
+class LoginStatistics(TypedDict):
+    total: int
+    face: int
+    password: int
+    passkey: int
+    last_30_days: int
+    failed_last_7_days: int
+
+
+def _history_query(user: User) -> Query[LoginLog]:
+    """Typed persistence boundary over Flask-SQLAlchemy's dynamic query handle."""
+    return cast(Query[LoginLog], LoginLog.query.filter(LoginLog.user_id == user.id))
 
 
 def record_login(
@@ -73,21 +91,20 @@ def record_login(
     return entry
 
 
-def history_page(user: User, page: int = 1, per_page: int = 20):
+def history_page(user: User, page: int = 1, per_page: int = 20) -> Pagination:
     """A paginated slice of *user*'s own history, newest first."""
     page = max(1, int(page or 1))
     per_page = max(1, min(int(per_page or 20), 100))
-    return (
-        LoginLog.query.filter(LoginLog.user_id == user.id)
-        .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
-        .paginate(page=page, per_page=per_page, error_out=False)
-    )
+    return cast(
+        FlaskQuery,
+        _history_query(user).order_by(LoginLog.login_time.desc(), LoginLog.id.desc()),
+    ).paginate(page=page, per_page=per_page, error_out=False)
 
 
 def recent_logins(user: User, limit: int = 5) -> list[LoginLog]:
     """The *limit* most recent successful logins for *user*."""
     return (
-        LoginLog.query.filter(LoginLog.user_id == user.id, LoginLog.success.is_(True))
+        _history_query(user).filter(LoginLog.success.is_(True))
         .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
         .limit(max(1, int(limit)))
         .all()
@@ -101,7 +118,7 @@ def last_login_before_current(user: User) -> LoginLog | None:
     renders, so the second-most-recent row is the one the user means.
     """
     rows = (
-        LoginLog.query.filter(LoginLog.user_id == user.id, LoginLog.success.is_(True))
+        _history_query(user).filter(LoginLog.success.is_(True))
         .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
         .limit(2)
         .all()
@@ -109,9 +126,9 @@ def last_login_before_current(user: User) -> LoginLog | None:
     return rows[1] if len(rows) > 1 else None
 
 
-def login_statistics(user: User) -> dict:
+def login_statistics(user: User) -> LoginStatistics:
     """Counts shown on the dashboard cards."""
-    base = LoginLog.query.filter(LoginLog.user_id == user.id, LoginLog.success.is_(True))
+    base = _history_query(user).filter(LoginLog.success.is_(True))
     total = base.count()
     by_face = base.filter(LoginLog.login_method == LoginMethod.FACE).count()
     by_password = base.filter(LoginLog.login_method == LoginMethod.PASSWORD).count()
@@ -123,8 +140,7 @@ def login_statistics(user: User) -> dict:
         "password": by_password,
         "passkey": by_passkey,
         "last_30_days": base.filter(LoginLog.login_time >= since).count(),
-        "failed_last_7_days": LoginLog.query.filter(
-            LoginLog.user_id == user.id,
+        "failed_last_7_days": _history_query(user).filter(
             LoginLog.success.is_(False),
             LoginLog.login_time >= datetime.now(timezone.utc) - timedelta(days=7),
         ).count(),

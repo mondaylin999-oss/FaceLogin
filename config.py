@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Type
+from typing import Any, Type
 
 from dotenv import load_dotenv
 
@@ -81,7 +81,7 @@ class BaseConfig:
         "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/face_login"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS: bool = False
-    SQLALCHEMY_ENGINE_OPTIONS: dict = {
+    SQLALCHEMY_ENGINE_OPTIONS: dict[str, Any] = {
         # Recycle connections before PostgreSQL's own idle timeout can kill
         # them, and check liveness before handing a connection to a request.
         "pool_pre_ping": True,
@@ -264,7 +264,7 @@ class TestingConfig(BaseConfig):
     DEBUG = False
     SECRET_KEY = "testing-secret-key-not-used-anywhere-else"
     SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
-    SQLALCHEMY_ENGINE_OPTIONS: dict = {}
+    SQLALCHEMY_ENGINE_OPTIONS: dict[str, Any] = {}
     WTF_CSRF_ENABLED = False
     RATELIMIT_ENABLED = False
     FACE_EAGER_LOAD = False

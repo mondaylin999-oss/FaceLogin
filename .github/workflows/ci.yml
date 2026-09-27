@@ -35,7 +35,7 @@ jobs:
         run: python -m black --check .
       - name: Check Python correctness
         run: python -m ruff check .
-      - name: Check initial typed boundary
+      - name: Check gradual typed boundary
         run: python -m mypy
       - name: Validate deployment inputs
         run: python verify/ci_checks.py

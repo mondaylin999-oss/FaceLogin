@@ -3,6 +3,7 @@
 from collections import defaultdict
 from threading import Lock
 from time import perf_counter
+from functools import wraps
 import hmac
 import json
 
@@ -18,6 +19,18 @@ class ApplicationMetrics:
         self.latency = defaultdict(lambda: [0, 0.0, [0] * len(self.BUCKETS)])
         self.logins = defaultdict(int)
         self.database_failures = 0
+        self.face_failures = defaultdict(int)
+        self.face_duration = defaultdict(lambda: [0, 0.0, [0] * len(self.BUCKETS)])
+
+    def observe_face_duration(self, operation, elapsed):
+        if operation not in {"enrollment", "login"}:
+            return
+        with self.lock:
+            sample = self.face_duration[operation]
+            sample[0] += 1
+            sample[1] += elapsed
+            for i, bound in enumerate(self.BUCKETS):
+                sample[2][i] += elapsed <= bound
 
     def observe_request(self, route, method, status, elapsed):
         # Methods and status codes are supplied by clients/middleware, so bound them.
@@ -67,7 +80,52 @@ class ApplicationMetrics:
             lines.append(f"facelogin_database_failures_total {self.database_failures}")
             family("facelogin_face_model_loaded", "gauge", "Whether the face model is loaded in this process; scraping never loads it.")
             lines.append(f"facelogin_face_model_loaded {int(model_loaded)}")
+            for category, reasons in FACE_FAILURE_REASONS.items():
+                name = f"facelogin_face_{category}_total"
+                family(name, "counter", "Aggregate face events with fixed reasons; no biometric payloads.")
+                for reason in reasons:
+                    lines.append(f"{name}{labels(reason=reason)} {self.face_failures[(category, reason)]}")
+            name = "facelogin_face_processing_duration_seconds"
+            family(name, "histogram", "Face frame handler time including model, liveness, matching and persistence.")
+            for operation, (count, total, buckets) in sorted(self.face_duration.items()):
+                for bound, hits in zip(self.BUCKETS, buckets):
+                    lines.append(f"{name}_bucket{labels(operation=operation, le=bound)} {hits}")
+                lines.extend([
+                    f"{name}_bucket{labels(operation=operation, le='+Inf')} {count}",
+                    f"{name}_count{labels(operation=operation)} {count}",
+                    f"{name}_sum{labels(operation=operation)} {total}",
+                ])
         return "\n".join(lines) + "\n"
+
+
+FACE_FAILURE_REASONS = {
+    "quality_failures": ("bad_image", "no_face", "multiple_faces", "low_confidence", "too_far", "too_close", "blurry"),
+    "liveness_failures": ("step_rejected", "challenge_expired", "attempts_exhausted"),
+    "uncertain_matches": ("ambiguous", "final_confirmation"),
+}
+
+
+def record_face_failure(category, reason):
+    """Accept only fixed categories/reasons, never raw errors or face data."""
+    if has_app_context() and reason in FACE_FAILURE_REASONS.get(category, ()):
+        metrics = current_app.extensions["facelogin.metrics"]
+        with metrics.lock:
+            metrics.face_failures[(category, reason)] += 1
+
+
+def measure_face_processing(operation):
+    """Time frame handlers, including failures, without inspecting arguments/results."""
+    def decorate(handler):
+        @wraps(handler)
+        def measured(*args, **kwargs):
+            started = perf_counter()
+            try:
+                return handler(*args, **kwargs)
+            finally:
+                if has_app_context():
+                    current_app.extensions["facelogin.metrics"].observe_face_duration(operation, perf_counter() - started)
+        return measured
+    return decorate
 
 
 def record_login_outcome(method, success):

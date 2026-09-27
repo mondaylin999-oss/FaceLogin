@@ -29,6 +29,7 @@ from extensions import limiter
 from models.login_log import LoginMethod
 from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
+from services.metrics import measure_face_processing, record_face_failure
 from services.security_event_service import record_security_event
 from services.liveness import challenge_store
 from utils.responses import fail, ok
@@ -86,12 +87,14 @@ def api_register_start():
 @bp.route("/api/face/register", methods=["POST"])
 @login_required
 @limiter.limit("60 per minute")
+@measure_face_processing("enrollment")
 def api_register_sample():
     """Validate and stage one captured frame."""
     try:
         image = _image_from_body(_json_body())
         state, sample = identity_service.add_sample(current_user, image)
     except FaceError as exc:
+        record_face_failure("quality_failures", exc.code)
         return fail(exc.message, code=exc.code, status=400)
     except RuntimeError as exc:
         logger.error("Face pipeline unavailable during enrolment: %s", exc)
@@ -250,6 +253,7 @@ def api_face_challenge():
 
 @bp.route("/api/face/login", methods=["POST"])
 @limiter.limit(_face_login_limit)
+@measure_face_processing("login")
 def api_face_login():
     """Process one frame of a face sign-in attempt.
 
@@ -266,6 +270,7 @@ def api_face_login():
         image = _image_from_body(_json_body())
         sample = service.analyse_payload(image)
     except FaceError as exc:
+        record_face_failure("quality_failures", exc.code)
         return fail(exc.message, code=exc.code, status=400)
     except RuntimeError as exc:
         logger.error("Face pipeline unavailable during sign-in: %s", exc)
@@ -281,6 +286,7 @@ def api_face_login():
     # ---- Liveness enabled: walk the challenge sequence ----------------
     attempt = challenge_store.get(session.get(_CHALLENGE_KEY))
     if attempt is None:
+        record_face_failure("liveness_failures", "challenge_expired")
         session.pop(_CHALLENGE_KEY, None)
         login_service.record_login(None, LoginMethod.FACE, success=False, detail="challenge_expired")
         record_security_event(None, "failed_face_login", details="challenge_expired")
@@ -291,6 +297,7 @@ def api_face_login():
 
     attempt.attempts += 1
     if attempt.attempts > int(current_app.config["LIVENESS_MAX_ATTEMPTS"]):
+        record_face_failure("liveness_failures", "attempts_exhausted")
         challenge_store.discard(attempt.challenge_id)
         session.pop(_CHALLENGE_KEY, None)
         login_service.record_login(
@@ -304,6 +311,7 @@ def api_face_login():
 
     passed, message = liveness.evaluate(attempt.current_key, sample.yaw, current_app.config)
     if not passed:
+        record_face_failure("liveness_failures", "step_rejected")
         return ok(message, passed=False, state=attempt.public_state())
 
     attempt.embeddings.append(sample.embedding)
@@ -323,6 +331,8 @@ def api_face_login():
 def _finish_face_login(probes: list, final_probe):
     """Identify, then sign the user in (or refuse)."""
     result = identity_service.identify(probes)
+    if result.reason == "ambiguous":
+        record_face_failure("uncertain_matches", "ambiguous")
 
     from extensions import db
     from models.user import User  # local import keeps the module import graph flat
@@ -371,6 +381,7 @@ def _finish_face_login(probes: list, final_probe):
     # earlier turned-head frames are for liveness, not for the identity call.
     confirmed, distance = identity_service.verify_against_user(user, final_probe)
     if not confirmed:
+        record_face_failure("uncertain_matches", "final_confirmation")
         login_service.record_login(user, LoginMethod.FACE, success=False, detail="final_frame")
         record_security_event(user, "failed_face_login", details="final_frame")
         return fail(

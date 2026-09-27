@@ -38,3 +38,32 @@ multiple workers is not an accurate combined counter. On Vercel/serverless,
 short-lived instances make these counters unsuitable for durable totals;
 use a platform telemetry collector for cross-instance retention. No new
 external service or monitoring subscription is required by this change.
+
+## Privacy-safe face metrics (task 114)
+
+The same protected exporter includes `facelogin_face_quality_failures_total`
+with fixed reasons: bad image, no/multiple faces, low detector confidence,
+distance too far/close, and blur. These count rejected enrollment/login
+frames, not distinct people or sessions. Non-quality errors (such as an
+incomplete enrollment) do not increment this counter.
+
+`facelogin_face_liveness_failures_total` distinguishes rejected steps (retryable
+and potentially repeated), missing/expired challenges, and exhausted attempts.
+The counters are events, not a count of unique failed login attempts.
+`facelogin_face_uncertain_matches_total` counts ambiguous identification and
+failed final-frame confirmation; ordinary no-match and empty-index outcomes
+are not classified as uncertain.
+
+`facelogin_face_processing_duration_seconds` is a cumulative histogram for
+enrollment-frame and login-frame handlers, including failures. It measures
+handler wall time, including model loading, decoding, quality checks, liveness,
+matching, and persistence as applicable; it is not inference-only timing.
+Limiter/authentication rejection before the handler is excluded. Login requests
+short-circuited because the caller is already authenticated are included.
+
+Only fixed operation/reason labels and aggregate counts/timing buckets are
+retained. No images, embeddings, similarity scores, poses, challenge tokens,
+user identifiers, error messages, or per-person timelines are recorded by these
+metrics. They do not enable image storage or write new database records. Direct
+service calls outside these HTTP handlers are not counted. The same process-local
+reset, access-control, and multi-worker limitations described above apply.

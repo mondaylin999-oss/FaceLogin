@@ -1,5 +1,8 @@
 # Service-layer regression coverage
 
+[Deployment smoke checks](deployment-smoke.md) provide separate GET-only
+post-deployment checks; local tests do not contact hosting providers.
+
 Task 126 adds direct service tests for password authentication, identity and
 enrollment, liveness, face-index lookup, login history, passkeys, and sessions.
 Run from the repository root after installing `requirements-dev.txt` into the

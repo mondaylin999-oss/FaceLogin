@@ -1,0 +1,37 @@
+name: Deployment smoke tests
+
+on:
+  deployment_status:
+  repository_dispatch:
+    types: [deployment-ready]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployment-smoke-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: >-
+      vars.SMOKE_TARGETS_JSON != '' &&
+      (github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(vars.SMOKE_TARGETS_JSON || '[{"name":"unconfigured","url":""}]') }}
+    name: Smoke ${{ matrix.target.name }}
+    steps:
+      # Never execute a deployment/ref/client_payload supplied by an event.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Check configured public origin
+        env:
+          SMOKE_BASE_URL: ${{ matrix.target.url }}
+        run: python3 -m verify.deployment_smoke

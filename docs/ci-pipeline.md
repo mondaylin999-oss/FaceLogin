@@ -55,7 +55,9 @@ GROUP BY in the legacy duplicate-username query was found and fixed.
 Deployment checks validate entry points, required build inputs, secret placeholders,
 secure cookies, and Render readiness configuration. Existing health and startup
 tests exercise the application. This is **not** a live Vercel/Render build or
-deployment smoke test; task 139 covers post-deploy checks. CI does not deploy,
+deployment smoke test; [task 139](deployment-smoke.md) adds a separate
+completion-triggered workflow requiring configured origins and a Render trigger.
+CI does not deploy,
 download production account data, or change provider settings.
 
 ## Findings and merge policy

@@ -138,6 +138,105 @@ def register(page):
     page.wait_for_url("**/face/register")
 
 
+def test_local_enrollment_guidance_is_advisory_and_does_not_upload(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    samples = []
+    page.on(
+        "request",
+        lambda request: (
+            samples.append(request.url)
+            if request.url.endswith("/api/face/register")
+            else None
+        ),
+    )
+    page.locator("#btn-start").click()
+    expect(page.locator('[data-guidance="lighting"]')).not_to_contain_text(
+        "Start the camera"
+    )
+    page.wait_for_timeout(1600)
+    assert samples == []
+    expect(page.locator("#btn-capture")).to_be_enabled()
+    page.locator("#btn-capture").click()
+    expect(page.locator("#sample-dots .filled")).to_have_count(1)
+    expect(page.locator('[data-guidance="next"]')).to_contain_text(
+        "Turn slightly to one side"
+    )
+    assert len(samples) == 1
+    page.goto("/profile")
+
+
+def test_local_metrics_and_framing_are_deterministic(browser_page):
+    page = browser_page
+    register(page)
+    values = page.evaluate("""() => {
+        const api = EnrollmentGuidance;
+        const solid = value => new Uint8ClampedArray(Array.from({length:16}, () => [value,value,value,255]).flat());
+        const dark = api.metrics(solid(10), 4, 4);
+        const light = api.metrics(solid(240), 4, 4);
+        const centered = api.framing([{boundingBox:{x:60,y:30,width:40,height:60}}],160,120,.18,.9);
+        const far = api.framing([{boundingBox:{x:0,y:0,width:10,height:10}}],160,120,.18,.9);
+        const close = api.framing([{boundingBox:{x:0,y:0,width:150,height:120}}],160,120,.18,.9);
+        return {dark:dark.light, light:light.light, detail:dark.detail,
+            same:api.difference(dark.signature,dark.signature), changed:api.difference(dark.signature,light.signature),
+            centered,far,close,multiple:api.framing([],160,120,.18,.9)};
+    }""")
+    assert abs(values["dark"] - 10) < 0.01
+    assert abs(values["light"] - 240) < 0.01
+    assert values["detail"] == values["same"] == 0
+    assert values["changed"] > 200
+    assert "near the center" in values["centered"]["center"]
+    assert "closer" in values["far"]["distance"]
+    assert "toward the center" in values["far"]["center"]
+    assert "farther" in values["close"]["distance"]
+    assert "Not measured" in values["multiple"]["distance"]
+    lifecycle = page.evaluate("""async () => {
+        window.FaceDetector = class { detect() { return Promise.resolve([
+            {boundingBox:{x:60,y:15,width:40,height:60}}
+        ]); } };
+        const root = document.querySelector('#enrollment-guidance');
+        const preview = {srcObject:{},readyState:2,videoWidth:1280,videoHeight:720};
+        const controller = new EnrollmentGuidance.Controller(preview,root);
+        controller.context = {drawImage(){}, getImageData(x,y,w,h){
+            return {data:new Uint8ClampedArray(w*h*4).fill(100)};
+        }};
+        controller.running = true;
+        controller.tick();
+        await new Promise(resolve => setTimeout(resolve,20));
+        const shape = [controller.canvas.width,controller.canvas.height];
+        const center = root.querySelector('[data-guidance="center"]').textContent;
+        controller.accept(controller.latest,1);
+        controller.stop();
+        return {shape,center,cleared:controller.latest===null && controller.lastAccepted===null &&
+            controller.canvas.width===0 && controller.faceCanvas.width===0 && !controller.running};
+    }""")
+    assert lifecycle["shape"] == [160, 90]
+    assert "near the center" in lifecycle["center"]
+    assert lifecycle["cleared"]
+
+
+def test_guidance_failure_never_blocks_capture(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.add_init_script(
+        "window.FaceDetector = class { detect() { return Promise.reject(new Error('private-detector-detail')); } }"
+    )
+    register(page)
+    page.locator("#btn-start").click()
+    expect(page.locator('[data-guidance="distance"]')).to_contain_text(
+        "Not measured locally"
+    )
+    expect(page.locator("#btn-capture")).to_be_enabled()
+    page.locator("#btn-capture").click()
+    expect(page.locator("#sample-dots .filled")).to_have_count(1)
+    expect(page.locator("#enrollment-guidance")).not_to_contain_text(
+        "private-detector-detail"
+    )
+
+
 def logout(page):
     page.get_by_role("navigation", name="Main").get_by_role(
         "button", name="Sign out", exact=True

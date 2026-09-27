@@ -1,5 +1,8 @@
 # Service-layer regression coverage
 
+[Enrollment guidance tests](enrollment-guidance.md) check local advisory metrics,
+fallback behavior and the absence of automatic sample uploads.
+
 [Security dashboard tests](security-dashboard.md) cover account isolation,
 minimized metadata, bounded activity, methods and recommended-action states.
 

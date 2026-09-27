@@ -31,6 +31,7 @@
     var cancelBtn   = document.getElementById("btn-cancel");
 
     var camera = new window.CameraController(video);
+    var guidance = new window.EnrollmentGuidance.Controller(video, document.getElementById("enrollment-guidance"));
     var captured = 0;
     var busy = false;
 
@@ -71,6 +72,7 @@
         if (result.status >= 500 || result.data.code === "engine_unavailable" ||
                 result.data.code === "database_unavailable" || result.data.code === "bad_response") {
             camera.stop();
+            guidance.stop();
             showOverlay(message);
             startBtn.hidden = false;
             captureBtn.hidden = true;
@@ -94,6 +96,8 @@
                     return;
                 }
                 captured = 0;
+                guidance.start();
+                guidance.accept(null, 0);
                 hideOverlay();
                 startBtn.hidden = true;
                 captureBtn.hidden = false;
@@ -112,6 +116,7 @@
     /* ---- Capture one sample ------------------------------------------ */
     captureBtn.addEventListener("click", function () {
         if (busy || captured >= target) { return; }
+        guidance.tick();
         var frame = camera.capture(0.92);
         if (!frame) {
             api.setStatus(status, "The camera is not ready yet. Wait a moment and try again.", "err");
@@ -119,6 +124,7 @@
         }
 
         busy = true;
+        var capturedSignature = guidance.latest ? new Float32Array(guidance.latest) : null;
         stage.setAttribute("data-state", "busy");
         api.setBusy(captureBtn, true, "Checking…");
         api.setStatus(status, "Checking the image…", "busy");
@@ -135,6 +141,11 @@
                 }
 
                 captured = result.data.progress.captured;
+                guidance.accept(capturedSignature, captured);
+                if (captured >= target) {
+                    guidance.stop();
+                    guidance.text("next", "All samples captured — save when ready.");
+                }
                 stage.setAttribute("data-state", "good");
                 renderDots();
                 if (captured < target) {
@@ -163,6 +174,7 @@
                     return;
                 }
                 camera.stop();
+                guidance.stop();
                 api.setStatus(status, result.data.message, "ok");
                 api.toast(result.data.message, "success");
                 window.setTimeout(function () {
@@ -175,12 +187,17 @@
     cancelBtn.addEventListener("click", function () {
         api.postJSON(root.getAttribute("data-cancel-url"), {}).then(function () {
             camera.stop();
+            guidance.stop();
             window.location.href = root.getAttribute("data-exit-url");
         });
     });
 
     /* The camera must never keep running after the page is gone. */
-    window.addEventListener("pagehide", function () { camera.stop(); });
+    window.addEventListener("pagehide", function () { guidance.stop(); camera.stop(); });
+    document.addEventListener("visibilitychange", function () {
+        if (document.hidden) { guidance.stop(); }
+        else if (camera.isRunning() && captured < target) { guidance.start(); guidance.accept(null, captured); }
+    });
 
     renderDots();
     api.setStatus(status, "Select “Start camera” when you are ready.", "");

@@ -48,6 +48,24 @@
 
         <p class="status-line" id="capture-status" role="status" aria-live="polite"></p>
 
+        <section class="card mt-4" id="enrollment-guidance" aria-labelledby="guidance-title"
+                 data-min-ratio="{{ config.FACE_MIN_RATIO }}" data-max-ratio="{{ config.FACE_MAX_RATIO }}">
+            <h2 id="guidance-title">Capture guidance</h2>
+            <p class="text-small">Preview hints are advisory, not an acceptance or identity check.
+                These checks stay on your device; only selecting Capture uploads a sample.
+                Framing is measured only if your browser supports local face detection.</p>
+            <dl class="dl">
+                <dt>Lighting</dt><dd data-guidance="lighting">Start the camera to check preview brightness.</dd>
+                <dt>Sharpness</dt><dd data-guidance="sharpness">Hold still and check camera focus.</dd>
+                <dt>Distance</dt><dd data-guidance="distance">Keep your whole face comfortably inside the oval.</dd>
+                <dt>Centering</dt><dd data-guidance="center">Align your face with the center of the oval.</dd>
+                <dt>Sample variety</dt><dd data-guidance="variety">Start with a straight-on sample.</dd>
+            </dl>
+            <p role="status" aria-live="polite" aria-atomic="true">Next sample: <span data-guidance="next">Look straight at the camera.</span></p>
+            <p class="text-small">Preview brightness and detail can reflect the background.
+                The server still checks each capture; similar-looking frames are not proof of duplicate biometric samples.</p>
+        </section>
+
         <div class="btn-row mt-4">
             <button type="button" class="btn btn-primary btn-lg" id="btn-start">Start camera</button>
             <button type="button" class="btn btn-primary btn-lg" id="btn-capture" hidden>Capture</button>
@@ -82,5 +100,6 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/enrollment_guidance.js') }}" nonce="{{ csp_nonce }}"></script>
 <script src="{{ url_for('static', filename='js/face_register.js') }}" nonce="{{ csp_nonce }}"></script>
 {% endblock %}

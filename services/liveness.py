@@ -37,7 +37,7 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Iterable
+from typing import Callable, Iterable, Protocol
 
 import numpy as np
 
@@ -77,14 +77,24 @@ CHALLENGES: tuple[Challenge, ...] = (
 _BY_KEY = {c.key: c for c in CHALLENGES}
 
 
-def build_sequence(count: int, rng: secrets.SystemRandom | None = None) -> list[str]:
+class ShuffleRandom(Protocol):
+    """The only random-generator operation needed for challenge ordering."""
+
+    def shuffle(self, values: list[str]) -> None: ...
+
+
+def _wall_clock() -> float:
+    return time.time()
+
+
+def build_sequence(count: int, rng: ShuffleRandom | None = None) -> list[str]:
     """Pick *count* challenges at random, always ending on ``center``.
 
     Ending on ``center`` means the frame used for the final identity decision
     is a clean frontal shot, which is what the recognition model is best at.
     The turn challenges are shuffled so the order cannot be pre-recorded.
     """
-    random = rng or secrets.SystemRandom()
+    random = secrets.SystemRandom() if rng is None else rng
     turns = ["left", "right"]
     random.shuffle(turns)
     sequence = [turns[i % len(turns)] for i in range(max(0, count - 1))]
@@ -133,6 +143,7 @@ class ChallengeSession:
     #: Embeddings of the frames that passed, newest last. Server-side only.
     embeddings: list[np.ndarray] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
+    _clock: Callable[[], float] = field(default=_wall_clock, repr=False, compare=False)
 
     @property
     def current_key(self) -> str:
@@ -148,7 +159,7 @@ class ChallengeSession:
 
     @property
     def expired(self) -> bool:
-        return time.time() > self.expires_at
+        return self._clock() > self.expires_at
 
     def public_state(self) -> dict:
         """What the browser is allowed to know. No embeddings, ever."""
@@ -168,24 +179,37 @@ class ChallengeSession:
             "action": challenge.key,
             "instruction": challenge.instruction,
             "hint": challenge.hint,
-            "seconds_left": max(0, int(self.expires_at - time.time())),
+            "seconds_left": max(0, int(self.expires_at - self._clock())),
         }
 
 
 class ChallengeStore:
     """A small, thread-safe, self-expiring dictionary of live attempts."""
 
-    def __init__(self, max_sessions: int = 500) -> None:
+    def __init__(self, max_sessions: int = 500, *, clock: Callable[[], float] | None = None,
+                 rng: ShuffleRandom | None = None) -> None:
         self._sessions: dict[str, ChallengeSession] = {}
         self._lock = threading.Lock()
         self._max_sessions = max_sessions
+        self._clock = _wall_clock if clock is None else clock
+        self._rng = rng
+        self._rng_lock = threading.Lock()
+
+    def create_random(self, count: int, ttl_seconds: int) -> ChallengeSession:
+        """Create a random-order attempt using this store's injected generator."""
+        with self._rng_lock:
+            sequence = build_sequence(count, self._rng)
+        return self.create(sequence, ttl_seconds)
 
     def create(self, sequence: Iterable[str], ttl_seconds: int) -> ChallengeSession:
         """Start a new attempt and return it."""
+        now = self._clock()
         session = ChallengeSession(
             challenge_id=secrets.token_urlsafe(24),
             sequence=list(sequence),
-            expires_at=time.time() + max(5, int(ttl_seconds)),
+            expires_at=now + max(5, int(ttl_seconds)),
+            created_at=now,
+            _clock=self._clock,
         )
         with self._lock:
             self._purge_locked()
@@ -231,7 +255,7 @@ class ChallengeStore:
 
     def _purge_locked(self) -> None:
         """Drop expired attempts. Caller holds the lock."""
-        now = time.time()
+        now = self._clock()
         stale = [cid for cid, s in self._sessions.items() if s.expires_at < now]
         for cid in stale:
             session = self._sessions.pop(cid, None)

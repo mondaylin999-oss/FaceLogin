@@ -6,6 +6,9 @@ input checks and their unresolved findings.
 See [image fuzz tests](../docs/image-fuzz-tests.md) for synthetic decoder and
 face-endpoint payload checks, including their native-code/resource limits.
 
+See [deterministic liveness tests](../docs/liveness-deterministic-tests.md) for
+clock/random injection and the unresolved concurrent replay finding.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

@@ -62,3 +62,6 @@ inputs and document three unresolved malformed-input failures as strict xfails.
 
 [Image fuzz tests](image-fuzz-tests.md) cover bounded synthetic corruptions,
 channel normalization, byte limits, and both face image endpoints.
+
+[Deterministic liveness tests](liveness-deterministic-tests.md) inject clock and
+random ordering, cover replay/expiry, and expose a concurrent final-step race.

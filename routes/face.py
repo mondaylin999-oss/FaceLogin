@@ -260,9 +260,9 @@ def api_face_challenge():
                    "hint": "Hold still while we check."},
         )
 
-    sequence = liveness.build_sequence(int(current_app.config["LIVENESS_CHALLENGE_COUNT"]))
-    attempt = challenge_store.create(
-        sequence, int(current_app.config["LIVENESS_TIMEOUT_SECONDS"])
+    attempt = challenge_store.create_random(
+        int(current_app.config["LIVENESS_CHALLENGE_COUNT"]),
+        int(current_app.config["LIVENESS_TIMEOUT_SECONDS"])
     )
     session[_CHALLENGE_KEY] = attempt.challenge_id
     return ok("", liveness=True, state=attempt.public_state())

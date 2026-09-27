@@ -59,3 +59,6 @@ Coverage alone is not evidence that those systems work.
 
 [Authentication property tests](auth-property-tests.md) add bounded generated
 inputs and document three unresolved malformed-input failures as strict xfails.
+
+[Image fuzz tests](image-fuzz-tests.md) cover bounded synthetic corruptions,
+channel normalization, byte limits, and both face image endpoints.

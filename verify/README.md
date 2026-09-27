@@ -3,6 +3,9 @@
 See [authentication property tests](../docs/auth-property-tests.md) for generated
 input checks and their unresolved findings.
 
+See [image fuzz tests](../docs/image-fuzz-tests.md) for synthetic decoder and
+face-endpoint payload checks, including their native-code/resource limits.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

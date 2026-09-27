@@ -45,6 +45,8 @@ def resolve_feature_flags(
     capabilities_map = dict(capabilities or {})
 
     face_login = _coerce_bool(config_map.get("FEATURE_FACE_LOGIN_ENABLED", True))
+    if _coerce_bool(config_map.get("INCIDENT_SAFE_MODE", False)):
+        face_login = False
     face_enrollment = _coerce_bool(config_map.get("FEATURE_FACE_ENROLLMENT_ENABLED", True))
     password_login = _coerce_bool(config_map.get("FEATURE_PASSWORD_LOGIN_ENABLED", True))
     liveness = _coerce_bool(config_map.get("FEATURE_LIVENESS_ENABLED", config_map.get("LIVENESS_ENABLED", True)))

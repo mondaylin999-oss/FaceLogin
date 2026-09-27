@@ -8,15 +8,19 @@
         <div class="auth-head">
             <div class="auth-logo" aria-hidden="true">◉</div>
             <h1>Welcome back</h1>
-            <p>Sign in with your face, a passkey, or your password.</p>
+            <p>{% if face_login_enabled %}Sign in with your face, a passkey, or your password.{% else %}Sign in with a passkey or your password.{% endif %}</p>
         </div>
 
         {% include "_flashes.html" %}
 
+        {% if face_login_enabled %}
         <a class="btn btn-primary btn-lg btn-block"
            href="{{ url_for('face.face_login', next=next) }}">
             <span aria-hidden="true">◉</span> Sign in with face
         </a>
+        {% else %}
+        <p role="status">Face sign-in is temporarily disabled. Password and passkey sign-in remain available.</p>
+        {% endif %}
 
         <button type="button" class="btn btn-secondary btn-lg btn-block mt-4"
                 id="btn-passkey-login"

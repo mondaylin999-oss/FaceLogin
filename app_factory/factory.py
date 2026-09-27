@@ -85,7 +85,10 @@ def create_app(
         extra={"event": "application.started"},
     )
 
-    if app.config["FACE_EAGER_LOAD"] and not app.config["TESTING"]:
+    from services.incident_service import incident_safe_mode
+    if incident_safe_mode(app.config):
+        logger.warning("Incident-safe mode enabled; face login disabled", extra={"event": "security.incident_safe_mode"})
+    if app.config["FACE_EAGER_LOAD"] and not app.config["TESTING"] and not incident_safe_mode(app.config):
         preload_face_model(app)
 
     return app

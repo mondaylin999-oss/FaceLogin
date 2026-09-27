@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Face sign-in unavailable · FaceLogin{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Face sign-in is temporarily disabled</h1>
+    <p>Use your password or an existing passkey to sign in. Your account and enrolled face data have not been deleted.</p>
+</div>
+<a class="btn btn-primary" href="{{ url_for('auth.login') }}">Sign in with password or passkey</a>
+{% endblock %}

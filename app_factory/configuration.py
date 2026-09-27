@@ -114,7 +114,8 @@ def validate_app_config(app) -> None:
             issues.append(f"{field} must be > 0 when enabled.")
 
     model_root = str(config.get("INSIGHTFACE_ROOT") or "").strip()
-    if model_root and not os.path.isdir(model_root):
+    from services.incident_service import incident_safe_mode
+    if model_root and not incident_safe_mode(config) and not os.path.isdir(model_root):
         issues.append(f"INSIGHTFACE_ROOT does not exist: {model_root}")
 
     if issues:

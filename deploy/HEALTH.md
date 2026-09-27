@@ -23,6 +23,8 @@ Set `READINESS_REQUIRE_FACE_MODEL=false` only when password/passkey availability
 is sufficient to accept traffic even with an unavailable face engine. This
 setting changes readiness policy; it does not disable face routes. Testing
 configuration uses this policy because tests normally do not load real models.
+Incident-safe mode overrides the model requirement while disabling face login;
+see [INCIDENT-SAFE-MODE.md](INCIDENT-SAFE-MODE.md).
 
 Both endpoints are unauthenticated, exempt from rate limiting, return only
 generic state, and send `Cache-Control: no-store`. They skip loading or touching

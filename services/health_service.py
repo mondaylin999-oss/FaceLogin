@@ -117,7 +117,8 @@ def is_application_ready(app) -> bool:
             from extensions import limiter
             if not limiter.storage.check():
                 return False
-        if app.config.get("READINESS_REQUIRE_FACE_MODEL", True) and not _model_ready(app):
+        from services.incident_service import incident_safe_mode
+        if app.config.get("READINESS_REQUIRE_FACE_MODEL", True) and not incident_safe_mode(app.config) and not _model_ready(app):
             return False
         if app.config.get("STORE_FACE_IMAGES", False):
             path = Path(app.config["UPLOAD_FOLDER"])

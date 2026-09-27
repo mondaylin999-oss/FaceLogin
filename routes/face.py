@@ -30,6 +30,7 @@ from models.login_log import LoginMethod
 from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
 from services.metrics import measure_face_processing, record_face_failure, record_face_engine_failure
+from services.incident_service import face_login_enabled
 from services.security_event_service import record_security_event
 from services.liveness import challenge_store
 from utils.responses import fail, ok
@@ -45,6 +46,14 @@ _CHALLENGE_KEY = "face_login_challenge"
 
 def _face_login_limit() -> str:
     return current_app.config["RATELIMIT_FACE_LOGIN"]
+
+
+def _disabled_face_login():
+    challenge_store.discard(session.pop(_CHALLENGE_KEY, None))
+    response, status = fail("Face sign-in is temporarily disabled. Use your password or passkey.",
+                code="face_login_disabled", status=503, fallback_url=url_for("auth.login"))
+    response.headers["Cache-Control"] = "no-store"
+    return response, status
 
 
 def _json_body() -> dict:
@@ -215,6 +224,11 @@ def api_face_status():
 @bp.route("/face/login", methods=["GET"])
 def face_login():
     """The camera sign-in page."""
+    if not face_login_enabled(current_app.config):
+        challenge_store.discard(session.pop(_CHALLENGE_KEY, None))
+        response = current_app.make_response((render_template("face_login_disabled.html"), 503))
+        response.headers["Cache-Control"] = "no-store"
+        return response
     if current_user.is_authenticated:
         return redirect(url_for("dashboard.dashboard"))
     return render_template(
@@ -228,6 +242,8 @@ def face_login():
 @limiter.limit(_face_login_limit)
 def api_face_challenge():
     """Begin an attempt and hand back the first instruction."""
+    if not face_login_enabled(current_app.config):
+        return _disabled_face_login()
     if current_user.is_authenticated:
         return ok("Already signed in.", redirect=url_for("dashboard.dashboard"))
 
@@ -262,6 +278,8 @@ def api_face_login():
     the final frame it identifies the user **across every enrolled account** --
     the request never names a user (requirement 17).
     """
+    if not face_login_enabled(current_app.config):
+        return _disabled_face_login()
     if current_user.is_authenticated:
         return ok("Already signed in.", redirect=url_for("dashboard.dashboard"))
 
@@ -332,7 +350,11 @@ def api_face_login():
 
 def _finish_face_login(probes: list, final_probe):
     """Identify, then sign the user in (or refuse)."""
+    if not face_login_enabled(current_app.config):
+        return _disabled_face_login()
     result = identity_service.identify(probes)
+    if not face_login_enabled(current_app.config):
+        return _disabled_face_login()
     if result.reason == "ambiguous":
         record_face_failure("uncertain_matches", "ambiguous")
 
@@ -392,6 +414,8 @@ def _finish_face_login(probes: list, final_probe):
             retry_url=url_for("face.face_login"),
         )
 
+    if not face_login_enabled(current_app.config):
+        return _disabled_face_login()
     session_service.rotate_authenticated_session(user, "face_login")
     login_service.record_login(user, LoginMethod.FACE)
     record_security_event(user, "login_success", details="face")

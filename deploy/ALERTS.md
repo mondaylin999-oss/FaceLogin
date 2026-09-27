@@ -25,6 +25,8 @@ Sources:
   Missing trustworthy baseline means unknown, not an assumed spike.
 - Model loaded: `facelogin_face_model_loaded`; model required comes from the
   deployment's READINESS_REQUIRE_FACE_MODEL policy, not from user requests.
+  Use model_required=0 when INCIDENT_SAFE_MODE is active, because readiness then
+  preserves password/passkey traffic without requiring the face engine.
   Cold-start grace is the sustained two-minute duration. An optional unloaded
   model does not fire the required-model alert.
 - Model failures: new `facelogin_face_engine_failures_total`. It counts preload

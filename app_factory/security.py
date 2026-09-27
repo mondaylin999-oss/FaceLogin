@@ -65,6 +65,7 @@ def register_request_hooks(app: Flask) -> None:
         from datetime import datetime, timezone
         from flask_wtf.csrf import generate_csrf
         from services.diagnostics_service import can_view_diagnostics
+        from services.incident_service import face_login_enabled
 
         return {
             "app_name": "FaceLogin",
@@ -73,6 +74,7 @@ def register_request_hooks(app: Flask) -> None:
             "current_year": datetime.now(timezone.utc).year,
             "liveness_enabled": bool(current_app.config["LIVENESS_ENABLED"]),
             "diagnostics_allowed": can_view_diagnostics(current_user, current_app.config),
+            "face_login_enabled": face_login_enabled(current_app.config),
         }
 
 

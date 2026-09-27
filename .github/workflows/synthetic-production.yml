@@ -1,0 +1,28 @@
+name: Synthetic production checks
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: synthetic-production
+  cancel-in-progress: false
+jobs:
+  check:
+    if: ${{ vars.SYNTHETIC_TARGETS_JSON != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(vars.SYNTHETIC_TARGETS_JSON || '[{"name":"unconfigured","url":""}]') }}
+    name: Check ${{ matrix.target.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Run credential-free checks
+        env:
+          SYNTHETIC_BASE_URL: ${{ matrix.target.url }}
+        run: python3 verify/synthetic_production.py

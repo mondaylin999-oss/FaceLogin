@@ -12,6 +12,9 @@ clock/random injection and the unresolved concurrent replay finding.
 See [face-threshold regressions](../docs/face-threshold-regression.md) for the
 stored synthetic matching corpus; these do not calibrate real biometric accuracy.
 
+See [browser end-to-end tests](../docs/browser-e2e-tests.md) for real Chromium
+registration, login, mocked-camera enrollment, face login, deletion and logout.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

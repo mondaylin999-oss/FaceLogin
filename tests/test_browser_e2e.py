@@ -1,0 +1,185 @@
+"""Real Chromium/UI/network/database with synthetic camera and detector only."""
+
+import threading
+from types import SimpleNamespace
+
+import pytest
+from werkzeug.serving import make_server
+
+from app import create_app
+from extensions import db
+from models.face_data import FaceData
+from models.login_log import LoginLog
+from models.session_record import SessionRecord
+from models.user import User
+from services import face_index, face_service
+from services.liveness import challenge_store
+from tests.conftest import FakeFace, make_embedding
+
+
+pytestmark = pytest.mark.browser_e2e
+PASSWORD = "Str0ngPass!1"
+
+
+@pytest.fixture
+def browser_app(tmp_path, monkeypatch):
+    database = tmp_path / "browser-e2e.sqlite"
+    application = create_app("testing", overrides={
+        "SQLALCHEMY_DATABASE_URI": "sqlite:///" + database.as_posix(),
+        "SQLALCHEMY_ENGINE_OPTIONS": {},
+        "WTF_CSRF_ENABLED": True, "SESSION_COOKIE_SECURE": False,
+        "RATELIMIT_ENABLED": False, "STORE_FACE_IMAGES": False,
+        "MAX_FACE_SAMPLES": 3, "MIN_FACE_SAMPLES": 2,
+        "LIVENESS_ENABLED": True, "LIVENESS_CHALLENGE_COUNT": 1,
+        "FACE_BLUR_MIN_VARIANCE": 0,
+        "FACE_DISTANCE_THRESHOLD": .5, "FACE_MATCH_MARGIN": .05,
+    })
+    face_index.reset_index()
+    face_service.reset_face_service()
+    challenge_store.clear()
+    detector = SimpleNamespace(calls=0)
+    def detect(image):
+        detector.calls += 1
+        height, width = image.shape[:2]
+        return [FakeFace(make_embedding(133), [width * .3, height * .2, width * .7, height * .8], pose_yaw=0.)]
+    monkeypatch.setattr(face_service.get_face_service(application.config), "detect", detect)
+    with application.app_context():
+        db.create_all()
+    server = make_server("127.0.0.1", 0, application)
+    thread = threading.Thread(target=server.serve_forever, name="browser-test-server", daemon=True)
+    thread.start()
+    try:
+        yield SimpleNamespace(app=application, url=f"http://127.0.0.1:{server.server_port}", detector=detector)
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+        server.server_close()
+        assert not thread.is_alive(), "Local test server failed to stop"
+        with application.app_context():
+            db.session.remove()
+            db.engine.dispose()
+        face_index.reset_index()
+        face_service.reset_face_service()
+        challenge_store.clear()
+
+
+@pytest.fixture
+def browser_page(browser_app):
+    # Missing tooling/browser is an error when explicitly opted in, not a skip.
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True, args=[
+            "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+        ])
+        context = browser.new_context(base_url=browser_app.url, permissions=["camera"])
+        context.set_default_timeout(15000)
+        # Tests must not depend on CDNs or communicate with external services.
+        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(browser_app.url + "/") else route.abort())
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("response", lambda response: errors.append(f"HTTP {response.status}: {response.url}") if response.status >= 500 else None)
+        try:
+            yield page
+            assert errors == [], "Unexpected browser/server errors: " + repr(errors)
+        finally:
+            context.close()
+            browser.close()
+
+
+def register(page):
+    page.goto("/register")
+    page.locator("#username").fill("browser-user")
+    page.locator("#password").fill(PASSWORD)
+    page.locator("#confirm_password").fill(PASSWORD)
+    page.get_by_role("button", name="Create account and continue").click()
+    page.wait_for_url("**/face/register")
+
+
+def logout(page):
+    page.get_by_role("navigation", name="Main").get_by_role("button", name="Sign out", exact=True).click()
+    page.wait_for_url("**/login")
+
+
+def test_registration_password_camera_face_login_deletion_and_logout(browser_app, browser_page):
+    from playwright.sync_api import expect
+    page = browser_page
+    register(page)
+    with browser_app.app.app_context():
+        user = User.query.one()
+        assert user.check_password(PASSWORD)
+        assert SessionRecord.query.filter_by(is_revoked=False).count() == 1
+    logout(page)
+    page.locator("#username").fill("browser-user")
+    page.locator("#password").fill(PASSWORD)
+    page.locator('form[action="/login"] button[type="submit"]').click()
+    page.wait_for_url("**/dashboard")
+    page.goto("/face/register")
+    page.locator("#btn-start").click()
+    expect(page.locator("#btn-capture")).to_be_visible()
+    assert page.locator("#camera").evaluate("video => video.videoWidth > 0")
+    for captured in range(1, 4):
+        with page.expect_response(lambda response: response.url.endswith("/api/face/register") and response.request.method == "POST") as response:
+            page.locator("#btn-capture").click()
+        assert response.value.status == 200
+        assert response.value.json()["progress"]["captured"] == captured
+        expect(page.locator("#sample-dots .filled")).to_have_count(captured)
+    page.locator("#btn-finish").click()
+    page.wait_for_url("**/dashboard")
+    with browser_app.app.app_context():
+        assert FaceData.query.filter_by(is_active=True).count() == 3
+        assert FaceData.query.filter_by(is_active=False).count() == 0
+    logout(page)
+    page.goto("/face/login")
+    page.locator("#btn-scan").click()
+    page.wait_for_url("**/dashboard")
+    with browser_app.app.app_context():
+        assert LoginLog.query.filter_by(login_method="face", success=True).count() == 1
+        assert SessionRecord.query.filter_by(is_revoked=False).count() == 1
+    page.goto("/profile")
+    page.locator("#btn-delete-face").click()
+    page.locator("#delete-password").fill("WrongPass!1")
+    with page.expect_response("**/api/face/delete") as rejected:
+        page.locator('#delete-face-form button[type="submit"]').click()
+    assert rejected.value.status == 403
+    with browser_app.app.app_context():
+        assert FaceData.query.count() == 3
+    page.locator("#delete-password").fill(PASSWORD)
+    with page.expect_response("**/api/face/delete") as deleted:
+        page.locator('#delete-face-form button[type="submit"]').click()
+    assert deleted.value.status == 200
+    expect(page.locator("#face-status")).to_contain_text("permanently deleted")
+    with browser_app.app.app_context():
+        assert FaceData.query.count() == 0
+    # Wait for the UI's scheduled reload before interacting with the next form.
+    expect(page.locator("#btn-delete-face")).to_have_count(0)
+    logout(page)
+    page.goto("/dashboard")
+    page.wait_for_url("**/login?**")
+    with browser_app.app.app_context():
+        assert SessionRecord.query.filter_by(is_revoked=False).count() == 0
+    assert browser_app.detector.calls >= 4
+
+
+def test_browser_enforces_csrf_and_rejects_wrong_password(browser_app, browser_page):
+    from playwright.sync_api import expect
+    page = browser_page
+    register(page)
+    logout(page)
+    page.locator("#username").fill("browser-user")
+    page.locator("#password").fill("WrongPass!1")
+    with page.expect_response(lambda response: response.url.endswith("/login") and response.request.method == "POST") as denied:
+        page.locator('form[action="/login"] button[type="submit"]').click()
+    assert denied.value.status == 401
+    expect(page.locator("#password")).to_have_value("")
+    # A real same-origin fetch without the CSRF header must be denied.
+    result = page.evaluate("""async () => {
+        const response = await fetch('/api/face/login/challenge', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'
+        });
+        return {status: response.status, body: await response.json()};
+    }""")
+    assert result["status"] == 400 and result["body"]["code"] == "csrf_error"
+    with browser_app.app.app_context():
+        assert User.query.count() == 1 and FaceData.query.count() == 0
+        assert SessionRecord.query.filter_by(is_revoked=False).count() == 0

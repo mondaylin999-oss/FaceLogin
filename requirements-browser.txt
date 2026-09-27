@@ -1,0 +1,3 @@
+# Optional browser tooling, never installed in production bundles.
+-r requirements-dev.txt
+playwright==1.63.0

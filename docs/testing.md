@@ -68,3 +68,6 @@ random ordering, cover replay/expiry, and expose a concurrent final-step race.
 
 [Face-threshold regressions](face-threshold-regression.md) use stored anonymous
 synthetic embeddings to pin matching, ambiguity, and verification boundaries.
+
+[Browser end-to-end tests](browser-e2e-tests.md) exercise real Chromium UI and
+backend flows with a simulated camera; opt in with `--browser-e2e`.

@@ -32,6 +32,7 @@ from verify.postgres_testing import isolated_postgres_schema, validate_postgres_
 
 def pytest_addoption(parser):
     parser.addoption("--postgres", action="store_true", help="Use TEST_POSTGRES_URL with per-test schema isolation")
+    parser.addoption("--browser-e2e", action="store_true", help="Run opt-in local Chromium browser tests")
 
 
 def pytest_configure(config):
@@ -48,6 +49,10 @@ def pytest_configure(config):
 
 
 def pytest_collection_modifyitems(config, items):
+    if not config.getoption("--browser-e2e"):
+        for item in items:
+            if "browser_e2e" in item.keywords:
+                item.add_marker(pytest.mark.skip(reason="Browser tests require --browser-e2e and Chromium"))
     if not config.getoption("--postgres"):
         skip = pytest.mark.skip(reason="PostgreSQL integration requires --postgres and TEST_POSTGRES_URL")
         for item in items:

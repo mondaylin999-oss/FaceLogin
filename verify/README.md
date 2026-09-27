@@ -15,6 +15,9 @@ stored synthetic matching corpus; these do not calibrate real biometric accuracy
 See [browser end-to-end tests](../docs/browser-e2e-tests.md) for real Chromium
 registration, login, mocked-camera enrollment, face login, deletion and logout.
 
+See [accessibility automation](../docs/accessibility-tests.md) for axe setup,
+light/dark scans, manual-review results and the CI gate.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

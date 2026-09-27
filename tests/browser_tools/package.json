@@ -1,0 +1,9 @@
+{
+  "name": "facelogin-browser-checks",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Test-only local accessibility engine",
+  "devDependencies": {
+    "axe-core": "4.13.0"
+  }
+}

@@ -115,7 +115,7 @@
     font-size: .95rem;
 }
 .camera-overlay[hidden] { display: none; }
-.camera-overlay h3 { color: #fff; }
+.camera-overlay h2 { color: #fff; font-size: 1.05rem; }
 .camera-overlay p  { color: #cbd5e1; }
 
 /* The big instruction ("Turn your head to your LEFT") */
@@ -187,7 +187,7 @@
 .sample-dot.filled {
     background: var(--ok-600);
     border-color: var(--ok-600);
-    color: #fff;
+    color: var(--on-brand);
 }
 .sample-dot.active { border-color: var(--brand-600); color: var(--brand-600); }
 

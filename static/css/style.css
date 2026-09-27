@@ -10,12 +10,12 @@
 :root {
     /* Brand */
     --brand-600: #4f46e5;
-    --brand-500: #6366f1;
+    --brand-500: #4338ca;
     --brand-400: #818cf8;
     --brand-50:  #eef2ff;
 
     /* Semantic */
-    --ok-600:   #059669;
+    --ok-600:   #047857;
     --ok-50:    #ecfdf5;
     --warn-600: #b45309;
     --warn-50:  #fffbeb;
@@ -61,6 +61,12 @@
         --text-2:    #c3c8d2;
         --text-3:    #9aa2b1;
         --brand-50:  #1e1b4b;
+        --brand-600: #a5b4fc;
+        --brand-500: #c7d2fe;
+        --ok-600:    #6ee7b7;
+        --warn-600:  #fcd34d;
+        --err-600:   #fca5a5;
+        --on-brand:  #111827;
         --ok-50:     #052e22;
         --warn-50:   #3b2a06;
         --err-50:    #3f1414;
@@ -95,7 +101,8 @@ h1 { font-size: 1.75rem; }
 h2 { font-size: 1.3rem; }
 h3 { font-size: 1.05rem; }
 p  { margin: 0 0 var(--s4); color: var(--text-2); }
-a  { color: var(--brand-600); text-decoration: none; }
+a  { color: var(--brand-600); text-decoration: underline; text-underline-offset: .15em; }
+.brand, .nav-link, a.btn { text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, kbd { font-family: var(--mono); font-size: .9em; }
 
@@ -209,7 +216,7 @@ main { flex: 1 0 auto; padding: var(--s6) 0 var(--s7); }
 .btn-ghost { background: transparent; color: var(--text-2); }
 .btn-ghost:hover:not([disabled]) { background: var(--surface-2); color: var(--text); }
 
-.btn-danger { background: var(--err-600); color: #fff; }
+.btn-danger { background: var(--err-600); color: var(--on-brand); }
 .btn-danger:hover:not([disabled]) { filter: brightness(1.08); }
 
 .btn-block { width: 100%; }

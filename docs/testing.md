@@ -71,3 +71,6 @@ synthetic embeddings to pin matching, ambiguity, and verification boundaries.
 
 [Browser end-to-end tests](browser-e2e-tests.md) exercise real Chromium UI and
 backend flows with a simulated camera; opt in with `--browser-e2e`.
+
+[Accessibility automation](accessibility-tests.md) adds strict local axe scans of
+authentication, dashboard, profile, history, privacy and error pages in both themes.

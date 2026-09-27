@@ -41,7 +41,14 @@
             </div>
         </div>
 
-        <div class="steps" id="steps"></div>
+        <section class="mt-4" aria-labelledby="liveness-title">
+            <h2 id="liveness-title">Sign-in progress</h2>
+            <p id="liveness-summary" role="status" aria-live="polite" aria-atomic="true">Start a scan to see the current action.</p>
+            <ol class="steps" id="steps" aria-label="Liveness steps"></ol>
+            <p id="scan-countdown" class="text-small" hidden></p>
+            <p class="text-small">Follow each action until it is marked Completed. Completing the actions
+                does not mean you are signed in; face verification must also succeed.</p>
+        </section>
 
         <p class="status-line" id="scan-status" role="status" aria-live="polite"></p>
 

@@ -244,6 +244,80 @@ def logout(page):
     page.wait_for_url("**/login")
 
 
+def test_liveness_progress_current_completed_and_waiting(browser_app, browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate("""() => {
+        let calls=0;
+        FaceLogin.postJSON = url => Promise.resolve({ok:true,status:200,data:{liveness:true,
+            passed:url !== '/api/face/login/challenge',state:{total:3,
+                step:url === '/api/face/login/challenge' ? 0 : 1,complete:false,
+                seconds_left:30, instruction:url === '/api/face/login/challenge' ?
+                    'Turn LEFT.' : 'Turn RIGHT.',hint:'Keep both eyes visible.'}}});
+    }""")
+    page.locator("#btn-scan").click()
+    expect(page.locator("#steps li")).to_have_count(3)
+    expect(page.locator("#steps li").nth(0)).to_have_text("Step 1: Completed")
+    expect(page.locator("#steps li").nth(1)).to_have_attribute("aria-current", "step")
+    expect(page.locator("#steps li").nth(2)).to_have_text("Step 3: Waiting")
+    expect(page.locator("#liveness-summary")).to_contain_text(
+        "1 of 3 actions completed. Current action 2: Turn RIGHT."
+    )
+    expect(page.locator("#scan-countdown")).to_contain_text("Time remaining:")
+    from tests.test_accessibility import scan
+
+    failures = []
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        scan(page, browser_app, failures)
+    assert failures == [], failures
+    page.locator("#btn-stop").click()
+    expect(page.locator("#scan-countdown")).to_be_hidden()
+    expect(page.locator("#liveness-summary")).to_contain_text("Camera stopped")
+    expect(page.locator("#steps [aria-current]")).to_have_count(0)
+    expect(page.locator("#steps li").nth(1)).to_have_text("Step 2: Stopped")
+
+
+def test_liveness_timeout_stops_hung_frame_and_ignores_late_response(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate("""() => {
+        FaceLogin.postJSON = url => url === '/api/face/login/challenge' ?
+            Promise.resolve({ok:true,status:200,data:{liveness:true,
+                state:{total:1,step:0,complete:false,seconds_left:1,instruction:'Look straight.'}}}) :
+            new Promise(resolve => { window.finishOldFrame = resolve; });
+    }""")
+    page.locator("#btn-scan").click()
+    expect(page.locator("#fail-box")).to_be_visible()
+    expect(page.locator("#scan-status")).to_contain_text("timed out")
+    expect(page.get_by_role("link", name="Try face recognition again")).to_be_visible()
+    assert page.locator("#camera").evaluate("video => video.srcObject === null")
+    page.evaluate(
+        "window.finishOldFrame({ok:true,status:200,data:{state:{total:1,step:1,complete:true}}})"
+    )
+    expect(page.locator("#liveness-summary")).to_contain_text("Scan stopped")
+    expect(page.locator("#scan-countdown")).to_be_hidden()
+
+
+def test_disabled_liveness_is_not_claimed_as_a_pass(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate(
+        """() => { FaceLogin.postJSON = () => Promise.resolve({ok:true,status:200,
+        data:{liveness:false,state:{total:1,step:0,complete:false,instruction:'Look straight.'}}}); }"""
+    )
+    page.locator("#btn-scan").click()
+    expect(page.locator("#liveness-summary")).to_contain_text("disabled on this site")
+    expect(page.locator("#steps li")).to_have_count(0)
+    page.locator("#btn-stop").click()
+
+
 def test_security_overview_navigation_and_current_session(browser_page):
     from playwright.sync_api import expect
 

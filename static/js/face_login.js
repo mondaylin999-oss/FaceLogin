@@ -29,6 +29,8 @@
     var subtext     = document.getElementById("camera-subtext");
     var status      = document.getElementById("scan-status");
     var steps       = document.getElementById("steps");
+    var summary     = document.getElementById("liveness-summary");
+    var countdown   = document.getElementById("scan-countdown");
     var startBtn    = document.getElementById("btn-scan");
     var stopBtn     = document.getElementById("btn-stop");
     var failBox     = document.getElementById("fail-box");
@@ -45,6 +47,11 @@
     var inFlight = false;
     var timer = null;
     var deadline = 0;
+    var watchdog = null;
+    var attemptId = 0;
+    var livenessActive = true;
+    var lastState = null;
+    var renderedStepKey = null;
 
     /* ---------------------------------------------------------------- */
     function setInstruction(text, hint) {
@@ -54,12 +61,34 @@
     }
 
     function renderSteps(state) {
-        if (!state || !state.total) { steps.innerHTML = ""; return; }
+        if (!livenessActive) {
+            steps.innerHTML = "";
+            summary.textContent = "Liveness challenges are disabled on this site. Face verification is still required.";
+            return;
+        }
+        if (!state || !Number.isInteger(state.total) || state.total < 1 || state.total > 20 ||
+                !Number.isInteger(state.step) || state.step < 0 || state.step > state.total) {
+            steps.innerHTML = "";
+            summary.textContent = "Progress information is unavailable. Follow the camera instruction or start a fresh scan.";
+            return;
+        }
+        lastState = state;
+        if (Number.isFinite(state.seconds_left)) {
+            deadline = Math.min(deadline, performance.now() + Math.max(0, state.seconds_left) * 1000);
+        }
+        var message = state.complete ? "Liveness actions completed. Verifying your face…" :
+            state.step + " of " + state.total + " actions completed. Current action " +
+            (state.step + 1) + ": " + (state.instruction || "Follow the on-screen instruction.");
+        if (summary.textContent !== message) { summary.textContent = message; }
+        var key = state.step + ":" + state.total + ":" + Boolean(state.complete);
+        if (key === renderedStepKey) { return; }
+        renderedStepKey = key;
         steps.innerHTML = "";
         for (var i = 0; i < state.total; i += 1) {
-            var node = document.createElement("span");
+            var node = document.createElement("li");
             node.className = "step" + (i < state.step ? " done" : (i === state.step ? " active" : ""));
-            node.textContent = "Step " + (i + 1) + (i < state.step ? " ✓" : "");
+            node.textContent = "Step " + (i + 1) + ": " + (i < state.step ? "Completed" : i === state.step ? "Current" : "Waiting");
+            if (i === state.step && !state.complete) { node.setAttribute("aria-current", "step"); }
             steps.appendChild(node);
         }
     }
@@ -71,8 +100,18 @@
     }
 
     function stopScanning() {
+        attemptId++;
         scanning = false;
+        inFlight = false;
         if (timer) { window.clearTimeout(timer); timer = null; }
+        if (watchdog) { window.clearInterval(watchdog); watchdog = null; }
+        countdown.hidden = true;
+        renderedStepKey = null;
+        steps.querySelectorAll('[aria-current="step"]').forEach(function (node) {
+            node.removeAttribute("aria-current");
+            node.classList.remove("active");
+            node.textContent = node.textContent.replace(": Current", ": Stopped");
+        });
         camera.stop();
         startBtn.hidden = false;
         stopBtn.hidden = true;
@@ -83,6 +122,7 @@
 
     function offerFallback(message, code) {
         stopScanning();
+        summary.textContent = "Scan stopped. Start a fresh attempt or use another sign-in method.";
         api.setStatus(status, message, "err");
         document.getElementById("face-failure-title").textContent =
             code === "no_match" ? "Face not recognized." : "Face sign-in could not finish.";
@@ -92,14 +132,20 @@
 
     /* ---- Start ------------------------------------------------------- */
     startBtn.addEventListener("click", function () {
+        var run = ++attemptId;
+        steps.innerHTML = "";
+        renderedStepKey = null;
+        summary.textContent = "Preparing a new scan. Allow camera access when asked.";
         failBox.hidden = true;
         api.setBusy(startBtn, true, "Starting camera…");
 
         camera.start()
             .then(function () {
+                if (run !== attemptId) { return null; }
                 return api.postJSON(challengeUrl, {});
             })
             .then(function (result) {
+                if (!result || run !== attemptId) { return; }
                 api.setBusy(startBtn, false);
 
                 if (result.data && result.data.redirect) {
@@ -115,15 +161,30 @@
                 startBtn.hidden = true;
                 stopBtn.hidden = false;
                 scanning = true;
-                deadline = Date.now() + MAX_SCAN_MS;
+                deadline = performance.now() + MAX_SCAN_MS;
 
                 var state = result.data.state || {};
+                livenessActive = result.data.liveness !== false;
+                lastState = null;
                 renderSteps(state);
+                countdown.hidden = false;
+                function updateCountdown() {
+                    if (!scanning || run !== attemptId) { return; }
+                    var remaining = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+                    countdown.textContent = "Time remaining: " + remaining + " seconds (approximate).";
+                    if (!remaining) {
+                        offerFallback("This scan timed out. Start a fresh attempt and follow each action, or use your password or a registered passkey.");
+                    }
+                }
+                updateCountdown();
+                if (!scanning) { return; }
+                watchdog = window.setInterval(updateCountdown, 250);
                 setInstruction(state.instruction || "Look at the camera.", state.hint || "");
                 api.setStatus(status, "Scanning…", "busy");
                 scheduleFrame(300);
             })
             .catch(function (error) {
+                if (run !== attemptId) { return; }
                 api.setBusy(startBtn, false);
                 showOverlay(error.message);
                 offerFallback(error.message);
@@ -132,6 +193,7 @@
 
     stopBtn.addEventListener("click", function () {
         stopScanning();
+        summary.textContent = "Camera stopped. Start a fresh scan when you are ready.";
         api.setStatus(status, "Camera stopped.", "");
     });
 
@@ -144,7 +206,7 @@
     function sendFrame() {
         if (!scanning || inFlight) { return; }
 
-        if (Date.now() > deadline) {
+        if (performance.now() >= deadline) {
             offerFallback("Face sign-in timed out. Please try again, or use your password.");
             return;
         }
@@ -153,7 +215,9 @@
         if (!frame) { scheduleFrame(); return; }
 
         inFlight = true;
+        var run = attemptId;
         api.postJSON(loginUrl, { image: frame }).then(function (result) {
+            if (run !== attemptId) { return; }
             inFlight = false;
             if (!scanning) { return; }
 
@@ -161,8 +225,11 @@
 
             /* Signed in. */
             if (result.ok && data.redirect) {
-                scanning = false;
-                camera.stop();
+                if (lastState && livenessActive) {
+                    renderSteps(Object.assign({}, lastState, { step: lastState.total, complete: true }));
+                }
+                stopScanning();
+                summary.textContent = "Face verified. Signing you in…";
                 stage.setAttribute("data-state", "good");
                 api.setStatus(status, data.message || "Recognised.", "ok");
                 instruction.hidden = true;
@@ -175,7 +242,7 @@
                 renderSteps(data.state);
                 if (data.passed) {
                     stage.setAttribute("data-state", "good");
-                    api.setStatus(status, "Good — next step.", "ok");
+                    api.setStatus(status, data.state.complete ? "Actions complete — verifying your face." : "Action completed — follow the next instruction.", "ok");
                 } else {
                     stage.setAttribute("data-state", "busy");
                     api.setStatus(status, data.message || "Keep going…", "busy");
@@ -218,7 +285,7 @@
         });
     }
 
-    window.addEventListener("pagehide", function () { camera.stop(); });
+    window.addEventListener("pagehide", stopScanning);
 
     api.setStatus(status, "Select “Start face scan” when you are ready.", "");
 }());

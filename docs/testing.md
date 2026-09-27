@@ -1,5 +1,8 @@
 # Service-layer regression coverage
 
+[Liveness progress tests](liveness-progress.md) cover semantic steps, countdown,
+timeout with a stalled request, late responses and disabled-liveness wording.
+
 [Enrollment guidance tests](enrollment-guidance.md) check local advisory metrics,
 fallback behavior and the absence of automatic sample uploads.
 

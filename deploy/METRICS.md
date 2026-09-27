@@ -39,6 +39,9 @@ short-lived instances make these counters unsuitable for durable totals;
 use a platform telemetry collector for cross-instance retention. No new
 external service or monitoring subscription is required by this change.
 
+Initial reliability targets, scope, measurement gaps and error-budget formulas
+are documented in [SLOS.md](SLOS.md), with versioned definitions in SLOS.json.
+
 ## Privacy-safe face metrics (task 114)
 
 The same protected exporter includes `facelogin_face_quality_failures_total`

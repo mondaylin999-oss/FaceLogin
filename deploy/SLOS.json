@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "window_days": 30,
+  "minimum_coverage": 0.95,
+  "objectives": [
+    {
+      "id": "availability",
+      "name": "Readiness availability",
+      "target": 0.995,
+      "minimum_samples": 1000,
+      "source": "external_readiness_probes",
+      "good": "Scheduled external HTTPS GET /api/ready probes returning HTTP 200 within the probe deadline.",
+      "total": "All scheduled probes, including connection, DNS, TLS, timeout and non-200 failures."
+    },
+    {
+      "id": "web_latency",
+      "name": "Web response latency",
+      "target": 0.95,
+      "threshold_seconds": 0.5,
+      "minimum_samples": 100,
+      "source": "facelogin_http_request_duration_seconds",
+      "good": "Eligible web responses with header latency at or below the 0.5-second histogram bucket.",
+      "total": "Eligible web response histogram count; excludes face frame handlers."
+    },
+    {
+      "id": "face_latency",
+      "name": "Face processing latency",
+      "target": 0.95,
+      "threshold_seconds": 2.5,
+      "minimum_samples": 100,
+      "source": "facelogin_face_processing_duration_seconds",
+      "good": "Enrollment/login frame handler durations at or below the 2.5-second histogram bucket.",
+      "total": "All enrollment/login frame handler histogram counts, including failed processing."
+    },
+    {
+      "id": "server_error_rate",
+      "name": "Server-error-free responses",
+      "target": 0.99,
+      "minimum_samples": 100,
+      "source": "facelogin_http_requests_total",
+      "good": "Eligible product responses with status below 500.",
+      "total": "All eligible product responses, including 5xx responses."
+    },
+    {
+      "id": "authentication_success",
+      "name": "Controlled authentication success",
+      "target": 0.99,
+      "minimum_samples": 100,
+      "source": "controlled_valid_authentication_attempts",
+      "good": "Controlled valid attempts completing login and confirming access to an authenticated page within 10 seconds.",
+      "total": "All controlled valid attempts for enabled authentication methods, including infrastructure and timeout failures."
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 # Pull-request checks (task 135)
 
+[Task 140's release gate](release-gate.md) blocks provider builds without recent,
+signed, commit-bound check evidence. This requires external controller setup;
+it is separate from CI branch protection and post-deployment smoke events.
+
 Every pull request, push to main, and manual dispatch runs these workflows with
 read-only repository permissions, pinned action commits, timeouts, and no
 production secrets. There are no path filters or continue-on-error bypasses.

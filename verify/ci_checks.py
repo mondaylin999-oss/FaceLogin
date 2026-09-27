@@ -16,6 +16,9 @@ def validate(root: Path) -> None:
     assert "wsgi.py" in vercel["functions"], "Vercel entry point missing"
     assert (root / "wsgi.py").is_file()
     assert "download_model.py buffalo_sc" in vercel["buildCommand"]
+    assert vercel["buildCommand"].startswith(
+        "python verify/release_gate.py --provider vercel && "
+    ), "Vercel must fail closed before build"
     service = next(s for s in render["services"] if s["name"] == "facelogin")
     assert (
         service["healthCheckPath"] == "/api/ready"
@@ -24,6 +27,11 @@ def validate(root: Path) -> None:
     assert (root / "serve.py").is_file()
     assert "requirements.txt" in service["buildCommand"]
     assert "download_model.py buffalo_sc" in service["buildCommand"]
+    render_commands = service["buildCommand"].strip().splitlines()
+    assert render_commands[0].strip() == (
+        "python verify/release_gate.py --provider render &&"
+    ), "Render must fail closed before build"
+    assert all(line.rstrip().endswith("&&") for line in render_commands[:-1])
     env = {item["key"]: item for item in service["envVars"]}
     for secret in ["SECRET_KEY", "DATABASE_URL"]:
         assert (
@@ -33,6 +41,7 @@ def validate(root: Path) -> None:
     assert env["FLASK_ENV"]["value"] == "production"
     for path in [
         "verify/download_model.py",
+        "verify/release_gate.py",
         "verify/patch_skimage_for_vercel.py",
         "requirements.txt",
         "requirements-face.txt",

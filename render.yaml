@@ -5,9 +5,10 @@ services:
     plan: free
     region: oregon
     buildCommand: |
-      pip install --upgrade pip
-      pip install -r requirements.txt
-      pip install -r requirements-face.txt
+      python verify/release_gate.py --provider render &&
+      pip install --upgrade pip &&
+      pip install -r requirements.txt &&
+      pip install -r requirements-face.txt &&
       python verify/download_model.py buffalo_sc
     startCommand: |
       python serve.py

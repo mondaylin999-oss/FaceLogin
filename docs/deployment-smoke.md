@@ -1,5 +1,8 @@
 # Post-deployment smoke checks (task 139)
 
+[Release gate](release-gate.md) adds a separate fail-closed build barrier. Smoke
+events alone do not authorize production builds or perform rollback.
+
 The `Deployment smoke tests` workflow checks configured public origins after a
 successful GitHub deployment event, an authorized `deployment-ready` repository
 dispatch, or a manual workflow run. It does not deploy or roll back the app.

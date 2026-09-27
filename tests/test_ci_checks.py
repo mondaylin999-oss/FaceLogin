@@ -23,6 +23,7 @@ def manifests(tmp_path):
         "requirements.txt",
         "requirements-face.txt",
         "verify/download_model.py",
+        "verify/release_gate.py",
         "verify/patch_skimage_for_vercel.py",
         "database/schema.sql",
         "database/migrate_existing.sql",
@@ -64,7 +65,7 @@ def test_pr_workflows_have_safe_triggers_and_pinned_actions(name):
 
 
 @pytest.mark.parametrize(
-    "change", ["liveness", "secret", "insecure", "entrypoint", "missing"]
+    "change", ["liveness", "secret", "insecure", "entrypoint", "missing", "gate"]
 )
 def test_bad_deployment_inputs_fail(manifests, change):
     render = yaml.safe_load((manifests / "render.yaml").read_text())
@@ -79,6 +80,8 @@ def test_bad_deployment_inputs_fail(manifests, change):
         vercel = json.loads((manifests / "vercel.json").read_text())
         vercel["functions"] = {}
         (manifests / "vercel.json").write_text(json.dumps(vercel))
+    elif change == "gate":
+        service["buildCommand"] = service["buildCommand"].replace(" &&", "")
     else:
         (manifests / "database/migrate_existing.sql").unlink()
     (manifests / "render.yaml").write_text(yaml.safe_dump(render))

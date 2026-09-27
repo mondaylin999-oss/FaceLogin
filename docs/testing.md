@@ -56,3 +56,6 @@ seven unresolved enrollment races as strict known failures, not passing safety c
 Native model correctness, real-camera liveness,
 browser end-to-end tests, and production readiness remain separate checks.
 Coverage alone is not evidence that those systems work.
+
+[Authentication property tests](auth-property-tests.md) add bounded generated
+inputs and document three unresolved malformed-input failures as strict xfails.

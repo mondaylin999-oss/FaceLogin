@@ -3,3 +3,4 @@
 # Test tooling is kept out of production function bundles.
 pytest==8.2.2
 pytest-cov==5.0.0
+hypothesis==6.168.2

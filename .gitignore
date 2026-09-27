@@ -55,6 +55,7 @@ migrations/__pycache__/
 
 # --- Tests / coverage ------------------------------------------------------
 .pytest_cache/
+.hypothesis/
 .coverage
 .coverage.*
 htmlcov/

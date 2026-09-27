@@ -1,5 +1,8 @@
 # verify/ — proving it actually works
 
+See [authentication property tests](../docs/auth-property-tests.md) for generated
+input checks and their unresolved findings.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

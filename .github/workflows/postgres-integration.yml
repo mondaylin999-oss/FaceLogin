@@ -59,3 +59,4 @@ jobs:
           tests/test_service_branches.py tests/test_passkey_service_branches.py
           tests/test_session_service_branches.py
           tests/test_concurrent_enrollment.py
+          tests/test_auth_properties.py

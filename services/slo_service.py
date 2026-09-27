@@ -8,7 +8,11 @@ from pathlib import Path
 
 
 def load_slo_definitions():
-    return json.loads((Path(__file__).resolve().parents[1] / "deploy" / "SLOS.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (Path(__file__).resolve().parents[1] / "deploy" / "SLOS.json").read_text(
+            encoding="utf-8"
+        )
+    )
 
 
 def evaluate_slos(measurements, definitions=None):
@@ -22,7 +26,11 @@ def evaluate_slos(measurements, definitions=None):
         raise ValueError("Invalid aggregate SLO measurement")
     results = []
     for objective in definitions["objectives"]:
-        result = {"id": objective["id"], "target": objective["target"], "status": "unknown"}
+        result = {
+            "id": objective["id"],
+            "target": objective["target"],
+            "status": "unknown",
+        }
         sample = measurements.get(objective["id"])
         if sample is None:
             result["reason"] = "missing_measurement"
@@ -31,25 +39,40 @@ def evaluate_slos(measurements, definitions=None):
                 raise ValueError("Invalid aggregate SLO measurement")
             good, total = sample.get("good"), sample.get("total")
             coverage = sample.get("coverage")
-            if (type(good) is not int or type(total) is not int or not 0 <= good <= total
-                or not isinstance(coverage, (int, float)) or isinstance(coverage, bool)
-                or not 0 <= coverage <= 1 or not math.isfinite(coverage)):
+            if (
+                type(good) is not int
+                or type(total) is not int
+                or not 0 <= good <= total
+                or not isinstance(coverage, (int, float))
+                or isinstance(coverage, bool)
+                or not 0 <= coverage <= 1
+                or not math.isfinite(coverage)
+            ):
                 raise ValueError("Invalid aggregate SLO measurement")
-            if (sample.get("window_days") != definitions["window_days"]
+            if (
+                sample.get("window_days") != definitions["window_days"]
                 or coverage < definitions["minimum_coverage"]
-                or total < objective["minimum_samples"]):
+                or total < objective["minimum_samples"]
+            ):
                 result["reason"] = "insufficient_window_coverage_or_samples"
             else:
                 ratio = good / total
                 bad = total - good
                 allowed_bad = Decimal(total) * (1 - Decimal(str(objective["target"])))
-                result.update({
-                    "status": "met" if Decimal(good) >= Decimal(total) * Decimal(str(objective["target"])) else "breached",
-                    "good_ratio": ratio,
-                    "bad_events": bad,
-                    "error_budget_events": float(allowed_bad),
-                    "budget_remaining_events": float(allowed_bad - bad),
-                    "budget_consumed_ratio": float(bad / allowed_bad),
-                })
+                result.update(
+                    {
+                        "status": (
+                            "met"
+                            if Decimal(good)
+                            >= Decimal(total) * Decimal(str(objective["target"]))
+                            else "breached"
+                        ),
+                        "good_ratio": ratio,
+                        "bad_events": bad,
+                        "error_budget_events": float(allowed_bad),
+                        "budget_remaining_events": float(allowed_bad - bad),
+                        "budget_consumed_ratio": float(bad / allowed_bad),
+                    }
+                )
         results.append(result)
     return results

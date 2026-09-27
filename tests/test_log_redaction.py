@@ -11,10 +11,14 @@ from app_factory.logging_setup import JsonLogFormatter
 
 
 def _format(message, args=(), **extra):
-    record = logging.LogRecord("facelogin.test", logging.INFO, __file__, 1, message, args, None)
+    record = logging.LogRecord(
+        "facelogin.test", logging.INFO, __file__, 1, message, args, None
+    )
     for key, value in extra.items():
         setattr(record, key, value)
-    return json.loads(JsonLogFormatter(secret_key="test-secret", deployment="local").format(record))
+    return json.loads(
+        JsonLogFormatter(secret_key="test-secret", deployment="local").format(record)
+    )
 
 
 @pytest.mark.parametrize(
@@ -29,9 +33,18 @@ def _format(message, args=(), **extra):
         ("Bearer short-token", "short-token"),
         ("access_token=short-token", "short-token"),
         ("api_key=short-token", "short-token"),
-        ("DATABASE_URL=postgresql://alice:short-password@db.example/app", "short-password"),
-        ("connection postgresql://alice:short-password@db.example/app", "short-password"),
-        ("image=data:image/png;base64,iVBORw0KGgoAAAABBBBCCCC", "iVBORw0KGgoAAAABBBBCCCC"),
+        (
+            "DATABASE_URL=postgresql://alice:short-password@db.example/app",
+            "short-password",
+        ),
+        (
+            "connection postgresql://alice:short-password@db.example/app",
+            "short-password",
+        ),
+        (
+            "image=data:image/png;base64,iVBORw0KGgoAAAABBBBCCCC",
+            "iVBORw0KGgoAAAABBBBCCCC",
+        ),
         ("embedding=[0.1, 0.2, 0.3, 0.4]", "0.1, 0.2"),
         ("face_encoding=[0.1, 0.2, 0.3, 0.4]", "0.1, 0.2"),
     ],
@@ -72,7 +85,9 @@ def test_nested_structured_fields_are_redacted():
 
 
 def test_extra_fields_and_exception_text_are_not_emitted():
-    record = logging.LogRecord("facelogin.test", logging.ERROR, __file__, 1, "Failed", (), None)
+    record = logging.LogRecord(
+        "facelogin.test", logging.ERROR, __file__, 1, "Failed", (), None
+    )
     record.headers = {"Authorization": "Bearer short-token"}
     record.image = b"sensitive-image"
     record.database_url = "postgresql://user:pass@host/db"
@@ -81,10 +96,18 @@ def test_extra_fields_and_exception_text_are_not_emitted():
         raise RuntimeError("password=private-value")
     except RuntimeError:
         record.exc_info = sys.exc_info()
-    payload = json.loads(JsonLogFormatter(secret_key="test-secret", deployment="local").format(record))
+    payload = json.loads(
+        JsonLogFormatter(secret_key="test-secret", deployment="local").format(record)
+    )
     assert payload["error_type"] == "RuntimeError"
     assert payload["user_identifier"].startswith("u_")
-    for secret in ("short-token", "sensitive-image", "user:pass", "private-value", "42"):
+    for secret in (
+        "short-token",
+        "sensitive-image",
+        "user:pass",
+        "private-value",
+        "42",
+    ):
         assert secret not in json.dumps(payload)
     assert record.headers["Authorization"] == REDACTED
     assert record.image == REDACTED
@@ -93,7 +116,15 @@ def test_extra_fields_and_exception_text_are_not_emitted():
 
 
 def test_filter_is_idempotent_across_multiple_handlers():
-    record = logging.LogRecord("facelogin.test", logging.INFO, __file__, 1, "token=%s", ("private-value",), None)
+    record = logging.LogRecord(
+        "facelogin.test",
+        logging.INFO,
+        __file__,
+        1,
+        "token=%s",
+        ("private-value",),
+        None,
+    )
     redactor = SensitiveLogFilter("test-secret")
     assert redactor.filter(record)
     once = record.getMessage()

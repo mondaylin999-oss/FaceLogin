@@ -21,7 +21,6 @@ from models.user import User
 from services import identity_service as identity
 from services.face_service import FaceError, FaceSample, FaceService
 
-
 pytestmark = pytest.mark.postgres
 ACTOR = ContextVar("enrollment_test_actor", default="observer")
 WAIT_SECONDS = 8
@@ -37,8 +36,11 @@ def require_safe(condition, message):
 
 
 def known_race(identifier, description):
-    return pytest.mark.xfail(strict=True, raises=EnrollmentRaceAssertion,
-                             reason=f"{identifier}: {description}; see docs/concurrent-enrollment.md")
+    return pytest.mark.xfail(
+        strict=True,
+        raises=EnrollmentRaceAssertion,
+        reason=f"{identifier}: {description}; see docs/concurrent-enrollment.md",
+    )
 
 
 def wait(event, label):
@@ -58,14 +60,19 @@ def synthetic_service(app, monkeypatch):
     vectors = {}
     for position, label in enumerate((b"first", b"second")):
         vector = np.zeros(512, dtype=np.float32)
-        vector[position] = 1.
+        vector[position] = 1.0
         vectors[label] = vector
 
     def analyse(payload):
-        return FaceSample(vectors[payload].copy(), .95, (1., 1., 3., 3.), 0., 0., .4, 100.)
+        return FaceSample(
+            vectors[payload].copy(), 0.95, (1.0, 1.0, 3.0, 3.0), 0.0, 0.0, 0.4, 100.0
+        )
 
-    fake = SimpleNamespace(decode_frame=lambda payload: payload, analyse=analyse,
-                           cosine_distance=FaceService.cosine_distance)
+    fake = SimpleNamespace(
+        decode_frame=lambda payload: payload,
+        analyse=analyse,
+        cosine_distance=FaceService.cosine_distance,
+    )
     monkeypatch.setattr(identity, "get_face_service", lambda config: fake)
     app.config.update(STORE_FACE_IMAGES=False, FACE_REJECT_DUPLICATE_IDENTITY=False)
     return vectors
@@ -75,8 +82,10 @@ def synthetic_service(app, monkeypatch):
 def seed_rows(synthetic_service):
     def seed(user, *, active=0, pending=0):
         rows = []
-        for usable, count, vector in ((True, active, synthetic_service[b"first"]),
-                                     (False, pending, synthetic_service[b"second"])):
+        for usable, count, vector in (
+            (True, active, synthetic_service[b"first"]),
+            (False, pending, synthetic_service[b"second"]),
+        ):
             for number in range(count):
                 row = FaceData(user_id=user.id, is_active=usable, sample_index=number)
                 row.set_embedding(vector)
@@ -84,6 +93,7 @@ def seed_rows(synthetic_service):
                 rows.append(row)
         db.session.commit()
         return rows
+
     return seed
 
 
@@ -101,7 +111,9 @@ def workers(app):
                     # Bound database blocking independently of Python waits.
                     db.session.execute(text("SET LOCAL statement_timeout='5s'"))
                     db.session.execute(text("SET LOCAL lock_timeout='3s'"))
-                    pid = db.session.execute(text("SELECT pg_backend_pid()")).scalar_one()
+                    pid = db.session.execute(
+                        text("SELECT pg_backend_pid()")
+                    ).scalar_one()
                     user = db.session.get(User, user_id)
                     if user is None:
                         raise RuntimeError("Concurrency fixture user disappeared")
@@ -119,13 +131,20 @@ def workers(app):
                     finished[name].set()
                     ACTOR.reset(token)
 
-        with ThreadPoolExecutor(max_workers=len(jobs), thread_name_prefix="enrollment-test") as pool:
-            futures = {name: pool.submit(invoke, name, *job) for name, job in jobs.items()}
-            results = {name: future.result(timeout=25) for name, future in futures.items()}
+        with ThreadPoolExecutor(
+            max_workers=len(jobs), thread_name_prefix="enrollment-test"
+        ) as pool:
+            futures = {
+                name: pool.submit(invoke, name, *job) for name, job in jobs.items()
+            }
+            results = {
+                name: future.result(timeout=25) for name, future in futures.items()
+            }
         if len({item.backend_pid for item in results.values()}) != len(jobs):
             raise RuntimeError("Workers did not use independent PostgreSQL connections")
         db.session.expire_all()
         return results
+
     return run
 
 
@@ -145,19 +164,29 @@ def after_read(monkeypatch, function, callback):
         def __getattr__(self, name):
             return getattr(self.query, name)
 
-    monkeypatch.setattr(identity, function, lambda user_id: ScheduledQuery(original(user_id)))
+    monkeypatch.setattr(
+        identity, function, lambda user_id: ScheduledQuery(original(user_id))
+    )
 
 
 def snapshot(user_id):
-    return FaceData.query.filter_by(user_id=user_id).order_by(FaceData.sample_index, FaceData.id).all()
+    return (
+        FaceData.query.filter_by(user_id=user_id)
+        .order_by(FaceData.sample_index, FaceData.id)
+        .all()
+    )
 
 
-def test_parallel_captures_for_different_accounts_are_isolated(make_user, synthetic_service, workers):
+def test_parallel_captures_for_different_accounts_are_isolated(
+    make_user, synthetic_service, workers
+):
     first, second = make_user(), make_user("other")
-    results = workers({
-        "first": (first.id, lambda user: identity.add_sample(user, b"first")),
-        "second": (second.id, lambda user: identity.add_sample(user, b"second")),
-    })
+    results = workers(
+        {
+            "first": (first.id, lambda user: identity.add_sample(user, b"first")),
+            "second": (second.id, lambda user: identity.add_sample(user, b"second")),
+        }
+    )
     assert all(result.code == "ok" for result in results.values())
     for user, payload in ((first, b"first"), (second, b"second")):
         rows = snapshot(user.id)
@@ -165,7 +194,9 @@ def test_parallel_captures_for_different_accounts_are_isolated(make_user, synthe
         assert np.allclose(rows[0].get_embedding(), synthetic_service[payload])
 
 
-def test_sequential_capture_cap_and_consistency_are_enforced(make_user, synthetic_service):
+def test_sequential_capture_cap_and_consistency_are_enforced(
+    make_user, synthetic_service
+):
     user = make_user()
     identity.add_sample(user, b"first")
     with pytest.raises(FaceError) as error:
@@ -179,7 +210,9 @@ def test_sequential_capture_cap_and_consistency_are_enforced(make_user, syntheti
     assert [row.sample_index for row in snapshot(user.id)] == [0, 1, 2]
 
 
-def test_sequential_reenrollment_preserves_old_until_complete_then_deletes(make_user, seed_rows, synthetic_service):
+def test_sequential_reenrollment_preserves_old_until_complete_then_deletes(
+    make_user, seed_rows, synthetic_service
+):
     user = make_user()
     old_ids = {row.id for row in seed_rows(user, active=2)}
     identity.start_enrollment(user)
@@ -195,36 +228,63 @@ def test_sequential_reenrollment_preserves_old_until_complete_then_deletes(make_
 
 
 @known_race("ENROLL-RACE-01", "same-user capture cap/position race")
-def test_simultaneous_captures_must_not_exceed_cap_or_duplicate_positions(make_user, seed_rows, workers, monkeypatch, app):
+def test_simultaneous_captures_must_not_exceed_cap_or_duplicate_positions(
+    make_user, seed_rows, workers, monkeypatch, app
+):
     user = make_user()
     seed_rows(user, pending=2)
     barrier = threading.Barrier(2, timeout=WAIT_SECONDS)
     after_read(monkeypatch, "_pending_query", lambda actor: barrier.wait())
-    results = workers({name: (user.id, lambda user: identity.add_sample(user, b"second")) for name in ("first", "second")})
+    results = workers(
+        {
+            name: (user.id, lambda user: identity.add_sample(user, b"second"))
+            for name in ("first", "second")
+        }
+    )
     rows = snapshot(user.id)
     assert all(result.code in {"ok", "enough_samples"} for result in results.values())
-    require_safe(len(rows) <= app.config["MAX_FACE_SAMPLES"], "Concurrent captures exceeded the staging cap")
-    require_safe(len({row.sample_index for row in rows}) == len(rows), "Concurrent captures reused a sample position")
+    require_safe(
+        len(rows) <= app.config["MAX_FACE_SAMPLES"],
+        "Concurrent captures exceeded the staging cap",
+    )
+    require_safe(
+        len({row.sample_index for row in rows}) == len(rows),
+        "Concurrent captures reused a sample position",
+    )
 
 
 @known_race("ENROLL-RACE-02", "same-user first samples bypass identity consistency")
-def test_simultaneous_first_samples_must_not_mix_identities(make_user, synthetic_service, workers, monkeypatch, app):
+def test_simultaneous_first_samples_must_not_mix_identities(
+    make_user, synthetic_service, workers, monkeypatch, app
+):
     user = make_user()
     barrier = threading.Barrier(2, timeout=WAIT_SECONDS)
     after_read(monkeypatch, "_pending_query", lambda actor: barrier.wait())
-    results = workers({
-        "first": (user.id, lambda user: identity.add_sample(user, b"first")),
-        "second": (user.id, lambda user: identity.add_sample(user, b"second")),
-    })
-    assert all(result.code in {"ok", "inconsistent_face"} for result in results.values())
+    results = workers(
+        {
+            "first": (user.id, lambda user: identity.add_sample(user, b"first")),
+            "second": (user.id, lambda user: identity.add_sample(user, b"second")),
+        }
+    )
+    assert all(
+        result.code in {"ok", "inconsistent_face"} for result in results.values()
+    )
     rows = snapshot(user.id)
     assert rows
-    require_safe(all(FaceService.cosine_distance(rows[0].get_embedding(), row.get_embedding()) <= app.config["FACE_ENROLL_CONSISTENCY_MAX"]
-                     for row in rows), "Concurrent first samples bypassed same-person consistency")
+    require_safe(
+        all(
+            FaceService.cosine_distance(rows[0].get_embedding(), row.get_embedding())
+            <= app.config["FACE_ENROLL_CONSISTENCY_MAX"]
+            for row in rows
+        ),
+        "Concurrent first samples bypassed same-person consistency",
+    )
 
 
 @known_race("ENROLL-RACE-03", "stale finalizers both report success")
-def test_simultaneous_finalization_must_not_replay_a_completed_run(make_user, seed_rows, workers, monkeypatch):
+def test_simultaneous_finalization_must_not_replay_a_completed_run(
+    make_user, seed_rows, workers, monkeypatch
+):
     user = make_user()
     seed_rows(user, active=1, pending=2)
     both_read = threading.Barrier(2, timeout=WAIT_SECONDS)
@@ -236,10 +296,17 @@ def test_simultaneous_finalization_must_not_replay_a_completed_run(make_user, se
             wait(finished["first"], "first finalization commit")
 
     after_read(monkeypatch, "_active_query", schedule)
-    results = workers({name: (user.id, identity.finalise_enrollment) for name in finished}, finished=finished)
+    results = workers(
+        {name: (user.id, identity.finalise_enrollment) for name in finished},
+        finished=finished,
+    )
     rows = snapshot(user.id)
     assert len(rows) == 2 and all(row.is_active for row in rows)
-    require_safe(sorted(result.code for result in results.values()) == ["not_enough_samples", "ok"], "Both stale finalizers claimed success")
+    require_safe(
+        sorted(result.code for result in results.values())
+        == ["not_enough_samples", "ok"],
+        "Both stale finalizers claimed success",
+    )
 
 
 def delayed_capture(monkeypatch, workers, user_id, other_operation):
@@ -258,45 +325,69 @@ def delayed_capture(monkeypatch, workers, user_id, other_operation):
         wait(captured, "capture staging read")
         return other_operation(user)
 
-    return workers({
-        "capture": (user_id, lambda user: identity.add_sample(user, b"second")),
-        "other": (user_id, competing),
-    }, finished=finished)
+    return workers(
+        {
+            "capture": (user_id, lambda user: identity.add_sample(user, b"second")),
+            "other": (user_id, competing),
+        },
+        finished=finished,
+    )
 
 
 @known_race("ENROLL-RACE-04", "in-flight capture recreates staging after deletion")
-def test_inflight_capture_must_not_reappear_after_deletion(make_user, seed_rows, workers, monkeypatch):
+def test_inflight_capture_must_not_reappear_after_deletion(
+    make_user, seed_rows, workers, monkeypatch
+):
     user = make_user()
     seed_rows(user, active=1, pending=1)
     results = delayed_capture(monkeypatch, workers, user.id, identity.delete_face_data)
     assert results["other"].code == "ok"
-    require_safe(snapshot(user.id) == [], "An in-flight pre-deletion capture recreated biometric data")
+    require_safe(
+        snapshot(user.id) == [],
+        "An in-flight pre-deletion capture recreated biometric data",
+    )
 
 
 @known_race("ENROLL-RACE-05", "in-flight capture enters a restarted run")
-def test_restarting_run_must_discard_inflight_old_capture(make_user, seed_rows, workers, monkeypatch):
+def test_restarting_run_must_discard_inflight_old_capture(
+    make_user, seed_rows, workers, monkeypatch
+):
     user = make_user()
     seed_rows(user, active=1, pending=1)
     results = delayed_capture(monkeypatch, workers, user.id, identity.start_enrollment)
     assert results["other"].code == "ok" and results["other"].value.captured == 0
     rows = snapshot(user.id)
     assert sum(row.is_active for row in rows) == 1
-    require_safe(all(row.is_active for row in rows), "A stale capture entered a freshly restarted enrollment")
+    require_safe(
+        all(row.is_active for row in rows),
+        "A stale capture entered a freshly restarted enrollment",
+    )
 
 
 @known_race("ENROLL-RACE-06", "late capture creates staging after completion")
-def test_completing_run_must_not_leave_inflight_capture_in_new_staging(make_user, seed_rows, workers, monkeypatch):
+def test_completing_run_must_not_leave_inflight_capture_in_new_staging(
+    make_user, seed_rows, workers, monkeypatch
+):
     user = make_user()
     seed_rows(user, active=1, pending=2)
-    results = delayed_capture(monkeypatch, workers, user.id, identity.finalise_enrollment)
+    results = delayed_capture(
+        monkeypatch, workers, user.id, identity.finalise_enrollment
+    )
     assert results["other"].code == "ok" and results["other"].value == 2
     rows = snapshot(user.id)
     assert sum(row.is_active for row in rows) == 2
-    require_safe(all(row.is_active for row in rows), "Late capture created staging after enrollment completion")
+    require_safe(
+        all(row.is_active for row in rows),
+        "Late capture created staging after enrollment completion",
+    )
 
 
-@known_race("ENROLL-RACE-07", "finalization after deletion produces a persistence fault")
-def test_finalization_after_concurrent_delete_must_fail_safely(make_user, seed_rows, workers, monkeypatch):
+@known_race(
+    "ENROLL-RACE-07", "finalization after deletion produces a persistence fault"
+)
+def test_finalization_after_concurrent_delete_must_fail_safely(
+    make_user, seed_rows, workers, monkeypatch
+):
     user = make_user()
     seed_rows(user, active=1, pending=2)
     ready = threading.Event()
@@ -313,6 +404,15 @@ def test_finalization_after_concurrent_delete_must_fail_safely(make_user, seed_r
         wait(ready, "finalization read")
         return identity.delete_face_data(user)
 
-    results = workers({"finalize": (user.id, identity.finalise_enrollment), "delete": (user.id, delete)}, finished=finished)
+    results = workers(
+        {
+            "finalize": (user.id, identity.finalise_enrollment),
+            "delete": (user.id, delete),
+        },
+        finished=finished,
+    )
     assert results["delete"].code == "ok" and snapshot(user.id) == []
-    require_safe(results["finalize"].code == "not_enough_samples", "Finalization exposed a stale-row persistence failure instead of a safe rejection")
+    require_safe(
+        results["finalize"].code == "not_enough_samples",
+        "Finalization exposed a stale-row persistence failure instead of a safe rejection",
+    )

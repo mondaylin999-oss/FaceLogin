@@ -67,7 +67,9 @@ class FaceData(db.Model):
     sample_index = db.Column(db.Integer, nullable=False, default=0)
     #: Soft delete: re-registration deactivates the old vectors first, and only
     #: hard-deletes them once the new set is safely committed.
-    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    is_active = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("true")
+    )
     #: Relative path under UPLOAD_FOLDER, only when STORE_FACE_IMAGES is on.
     image_path = db.Column(db.String(255), nullable=True)
 
@@ -78,9 +80,7 @@ class FaceData(db.Model):
 
     user = db.relationship("User", back_populates="faces")
 
-    __table_args__ = (
-        db.Index("ix_face_data_user_active", "user_id", "is_active"),
-    )
+    __table_args__ = (db.Index("ix_face_data_user_active", "user_id", "is_active"),)
 
     # -- Serialisation -----------------------------------------------------
     def set_embedding(self, vector: Sequence[float] | np.ndarray) -> None:
@@ -109,13 +109,17 @@ class FaceData(db.Model):
         try:
             raw = json.loads(self.face_embedding)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"face_data#{self.id}: embedding is not valid JSON") from exc
+            raise ValueError(
+                f"face_data#{self.id}: embedding is not valid JSON"
+            ) from exc
         if not isinstance(raw, list) or not raw:
             raise ValueError(f"face_data#{self.id}: embedding is not a non-empty list")
         try:
             array = np.asarray(raw, dtype=np.float32).ravel()
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"face_data#{self.id}: embedding contains non-numbers") from exc
+            raise ValueError(
+                f"face_data#{self.id}: embedding contains non-numbers"
+            ) from exc
         return array
 
     def to_safe_dict(self) -> dict:

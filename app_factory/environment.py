@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Mapping
 
 
@@ -35,7 +35,9 @@ class EnvironmentCapabilities:
         }
 
 
-def detect_environment_capabilities(env: Mapping[str, Any] | None = None, app_name: str | None = None) -> EnvironmentCapabilities:
+def detect_environment_capabilities(
+    env: Mapping[str, Any] | None = None, app_name: str | None = None
+) -> EnvironmentCapabilities:
     """Detect the runtime environment and available filesystem capabilities.
 
     The detection intentionally distinguishes the deployment platform from the app's

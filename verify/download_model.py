@@ -70,8 +70,12 @@ SOURCES: dict[str, tuple[str, ...]] = {
     ),
 }
 
-APPROX_SIZE = {"buffalo_l": "326 MB", "buffalo_m": "313 MB",
-               "buffalo_s": "159 MB", "buffalo_sc": "16 MB"}
+APPROX_SIZE = {
+    "buffalo_l": "326 MB",
+    "buffalo_m": "313 MB",
+    "buffalo_s": "159 MB",
+    "buffalo_sc": "16 MB",
+}
 
 
 def _progress(done: int, total: int) -> None:
@@ -149,7 +153,7 @@ def install(name: str, force: bool = False) -> int:
             for member in names:
                 if member.endswith("/"):
                     continue
-                relative = member[len(prefix):] if nested else member
+                relative = member[len(prefix) :] if nested else member
                 if not relative or ".." in relative or Path(relative).is_absolute():
                     continue  # never trust a path out of an archive
                 out = destination / Path(relative).name
@@ -178,9 +182,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Download an InsightFace model pack into insightface_model/models/."
     )
-    parser.add_argument("model", nargs="?", default="buffalo_l",
-                        help="pack name (default: buffalo_l)")
-    parser.add_argument("--force", action="store_true", help="re-download even if present")
+    parser.add_argument(
+        "model", nargs="?", default="buffalo_l", help="pack name (default: buffalo_l)"
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="re-download even if present"
+    )
     parser.add_argument("--list", action="store_true", help="list known packs and exit")
     args = parser.parse_args()
 

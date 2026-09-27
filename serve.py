@@ -19,7 +19,9 @@ def shutdown_server(app, server, timeout):
     server.accepting = False
     deadline = monotonic() + timeout
     logger = logging.getLogger("facelogin.shutdown")
-    logger.info("Graceful shutdown started", extra={"event": "application.shutdown_started"})
+    logger.info(
+        "Graceful shutdown started", extra={"event": "application.shutdown_started"}
+    )
     drained = False
     try:
         while monotonic() < deadline:
@@ -28,14 +30,31 @@ def shutdown_server(app, server, timeout):
             with server.task_dispatcher.lock:
                 queued = bool(server.task_dispatcher.queue)
             channels = list(server.active_channels.values())
-            if controller.wait(0) and not queued and all(
-                not channel.requests and not channel.total_outbufs_len for channel in channels
+            if (
+                controller.wait(0)
+                and not queued
+                and all(
+                    not channel.requests and not channel.total_outbufs_len
+                    for channel in channels
+                )
             ):
                 drained = True
                 break
-        logger.log(logging.INFO if drained else logging.WARNING,
-                   "Shutdown drain finished" if drained else "Shutdown drain deadline exceeded",
-                   extra={"event": "application.shutdown_drained" if drained else "application.shutdown_timeout"})
+        logger.log(
+            logging.INFO if drained else logging.WARNING,
+            (
+                "Shutdown drain finished"
+                if drained
+                else "Shutdown drain deadline exceeded"
+            ),
+            extra={
+                "event": (
+                    "application.shutdown_drained"
+                    if drained
+                    else "application.shutdown_timeout"
+                )
+            },
+        )
     finally:
         # The full grace period was spent above; do not add Waitress's default
         # extra five-second wait after the configured deadline.
@@ -47,7 +66,10 @@ def shutdown_server(app, server, timeout):
             finally:
                 try:
                     close_database_pools(app)
-                    logger.info("Shutdown cleanup complete", extra={"event": "application.shutdown_complete"})
+                    logger.info(
+                        "Shutdown cleanup complete",
+                        extra={"event": "application.shutdown_complete"},
+                    )
                 finally:
                     logging.shutdown()
 
@@ -65,6 +87,7 @@ def main():
             raise ValueError("Invalid listener port")
     with startup_phase("database"), app.app_context():
         from services.health_service import _database_ready
+
         if not _database_ready(app):
             failure = StartupFailure("database")
             report_startup_failure(failure)

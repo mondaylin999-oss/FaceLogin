@@ -22,24 +22,18 @@ class AppVersionMetadata:
         }
 
 
-def get_app_version_metadata(config: Mapping[str, Any] | None = None) -> AppVersionMetadata:
+def get_app_version_metadata(
+    config: Mapping[str, Any] | None = None,
+) -> AppVersionMetadata:
     """Return application version metadata from config or environment values."""
     config_map = dict(config or {})
 
-    version = (
-        config_map.get("APP_VERSION")
-        or config_map.get("VERSION")
-        or "0.1.0"
-    )
+    version = config_map.get("APP_VERSION") or config_map.get("VERSION") or "0.1.0"
     git_commit = (
-        config_map.get("APP_GIT_COMMIT")
-        or config_map.get("GIT_COMMIT")
-        or "unknown"
+        config_map.get("APP_GIT_COMMIT") or config_map.get("GIT_COMMIT") or "unknown"
     )
     build_time = (
-        config_map.get("APP_BUILD_TIME")
-        or config_map.get("BUILD_TIME")
-        or "unknown"
+        config_map.get("APP_BUILD_TIME") or config_map.get("BUILD_TIME") or "unknown"
     )
     deployment_platform = (
         config_map.get("APP_DEPLOYMENT_PLATFORM")

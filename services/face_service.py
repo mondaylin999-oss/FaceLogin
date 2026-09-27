@@ -55,8 +55,12 @@ class FaceError(FaceRecognitionError):
     handlers.
     """
 
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
-        super().__init__(code, message, http_status=400, remediation_hint=remediation_hint)
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
+        super().__init__(
+            code, message, http_status=400, remediation_hint=remediation_hint
+        )
 
 
 @dataclass(frozen=True)
@@ -115,7 +119,9 @@ class FaceService:
             det_size = int(self._cfg("FACE_DET_SIZE", 640))
             providers = [
                 p.strip()
-                for p in str(self._cfg("INSIGHTFACE_PROVIDERS", "CPUExecutionProvider")).split(",")
+                for p in str(
+                    self._cfg("INSIGHTFACE_PROVIDERS", "CPUExecutionProvider")
+                ).split(",")
                 if p.strip()
             ] or ["CPUExecutionProvider"]
 
@@ -128,7 +134,10 @@ class FaceService:
 
             logger.info(
                 "Loading InsightFace model %s (det_size=%d, providers=%s, root=%s)",
-                model, det_size, ",".join(providers), root or "<default>",
+                model,
+                det_size,
+                ",".join(providers),
+                root or "<default>",
             )
             try:
                 # Imported here, not at module import time -- see module docstring.
@@ -204,16 +213,22 @@ class FaceService:
             cleaned = _DATA_URL_RE.sub("", payload.strip())
             # A canvas data URL is ~4/3 the size of the JPEG it encodes.
             if len(cleaned) > _MAX_FRAME_BYTES * 4 // 3:
-                raise FaceError("bad_image", "That image is too large. Please try again.")
+                raise FaceError(
+                    "bad_image", "That image is too large. Please try again."
+                )
             try:
                 raw = base64.b64decode(cleaned, validate=False)
             except (binascii.Error, ValueError) as exc:
-                raise FaceError("bad_image", "The camera image could not be read.") from exc
+                raise FaceError(
+                    "bad_image", "The camera image could not be read."
+                ) from exc
         else:
             raw = bytes(payload)
 
         if not raw:
-            raise FaceError("bad_image", "The camera image was empty. Please try again.")
+            raise FaceError(
+                "bad_image", "The camera image was empty. Please try again."
+            )
         if len(raw) > _MAX_FRAME_BYTES:
             raise FaceError("bad_image", "That image is too large. Please try again.")
 
@@ -225,7 +240,9 @@ class FaceService:
             raise FaceError("bad_image", "The camera image is not a colour photo.")
         height, width = image.shape[:2]
         if width < 120 or height < 120:
-            raise FaceError("bad_image", "The camera resolution is too low for face recognition.")
+            raise FaceError(
+                "bad_image", "The camera resolution is too low for face recognition."
+            )
         return image
 
     # ------------------------------------------------------------------ #
@@ -259,7 +276,9 @@ class FaceService:
 
         # Ignore junk detections before counting how many people are present,
         # otherwise a poster on the wall becomes "multiple faces".
-        faces = [f for f in faces if float(getattr(f, "det_score", 0.0)) >= min_score * 0.75]
+        faces = [
+            f for f in faces if float(getattr(f, "det_score", 0.0)) >= min_score * 0.75
+        ]
 
         if not faces:
             raise FaceError("no_face", "No face detected. Please look at the camera.")
@@ -277,7 +296,9 @@ class FaceService:
                 "The camera image is not clear enough. Improve the lighting and try again.",
             )
 
-        bbox = tuple(float(v) for v in np.asarray(face.bbox, dtype=np.float32).ravel()[:4])
+        bbox = tuple(
+            float(v) for v in np.asarray(face.bbox, dtype=np.float32).ravel()[:4]
+        )
         height, width = image.shape[:2]
         face_w = max(bbox[2] - bbox[0], 1.0)
         face_h = max(bbox[3] - bbox[1], 1.0)
@@ -287,7 +308,9 @@ class FaceService:
             if size_ratio < float(self._cfg("FACE_MIN_RATIO", 0.18)):
                 raise FaceError("too_far", "Please move closer to the camera.")
             if size_ratio > float(self._cfg("FACE_MAX_RATIO", 0.90)):
-                raise FaceError("too_close", "Please move farther away from the camera.")
+                raise FaceError(
+                    "too_close", "Please move farther away from the camera."
+                )
 
         sharpness = self._sharpness(image, bbox)
         blur_min = float(self._cfg("FACE_BLUR_MIN_VARIANCE", 45.0))
@@ -307,7 +330,9 @@ class FaceService:
             sharpness=sharpness,
         )
 
-    def analyse_payload(self, payload: str | bytes, *, enforce_quality: bool = True) -> FaceSample:
+    def analyse_payload(
+        self, payload: str | bytes, *, enforce_quality: bool = True
+    ) -> FaceSample:
         """:meth:`decode_frame` followed by :meth:`analyse`."""
         return self.analyse(self.decode_frame(payload), enforce_quality=enforce_quality)
 
@@ -339,7 +364,9 @@ class FaceService:
         return (array / norm).astype(np.float32)
 
     @staticmethod
-    def cosine_distance(a: Sequence[float] | np.ndarray, b: Sequence[float] | np.ndarray) -> float:
+    def cosine_distance(
+        a: Sequence[float] | np.ndarray, b: Sequence[float] | np.ndarray
+    ) -> float:
         """``1 - cosine_similarity``: 0.0 = identical direction, 2.0 = opposite."""
         va = np.asarray(a, dtype=np.float32).ravel()
         vb = np.asarray(b, dtype=np.float32).ravel()

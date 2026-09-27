@@ -8,22 +8,35 @@ from flask import session
 from services import session_service as service
 
 
-@pytest.mark.parametrize("agent,expected", [
-    (None, "Browser on unknown device"), ("Edg/ Windows", "Edge on Windows"),
-    ("Firefox/ Linux", "Firefox on Linux"), ("CriOS/ iPhone", "Chrome on iPhone"),
-    ("Safari/ iPad", "Safari on iPad"), ("Chrome/ Android", "Chrome on Android"),
-    ("Safari/ Macintosh", "Safari on macOS"), ("Safari/ Mac OS", "Safari on macOS"),
-])
+@pytest.mark.parametrize(
+    "agent,expected",
+    [
+        (None, "Browser on unknown device"),
+        ("Edg/ Windows", "Edge on Windows"),
+        ("Firefox/ Linux", "Firefox on Linux"),
+        ("CriOS/ iPhone", "Chrome on iPhone"),
+        ("Safari/ iPad", "Safari on iPad"),
+        ("Chrome/ Android", "Chrome on Android"),
+        ("Safari/ Macintosh", "Safari on macOS"),
+        ("Safari/ Mac OS", "Safari on macOS"),
+    ],
+)
 def test_device_labels_do_not_expose_raw_user_agent(agent, expected):
     assert service._device_label(agent) == expected
 
 
-@pytest.mark.parametrize("address,expected", [
-    (None, "Network unavailable"), ("invalid", "Network unavailable"),
-    ("127.0.0.1", "Local network"), ("::1", "Local network"),
-    ("192.0.2.123", "192.0.2.0/24"), ("2001:db8::abcd", "2001:db8::/64"),
-    ("fe80::abcd%test", "fe80::/64"),
-])
+@pytest.mark.parametrize(
+    "address,expected",
+    [
+        (None, "Network unavailable"),
+        ("invalid", "Network unavailable"),
+        ("127.0.0.1", "Local network"),
+        ("::1", "Local network"),
+        ("192.0.2.123", "192.0.2.0/24"),
+        ("2001:db8::abcd", "2001:db8::/64"),
+        ("fe80::abcd%test", "fe80::/64"),
+    ],
+)
 def test_network_labels_mask_host_bits(address, expected):
     assert service._approximate_network(address) == expected
 
@@ -32,7 +45,9 @@ def test_utc_normalization_and_positive_timeout(app):
     naive = datetime(2026, 1, 1)
     assert service._as_utc(naive) == naive.replace(tzinfo=timezone.utc)
     offset = timezone(timedelta(hours=6, minutes=30))
-    assert service._as_utc(naive.replace(tzinfo=offset)) == datetime(2025, 12, 31, 17, 30, tzinfo=timezone.utc)
+    assert service._as_utc(naive.replace(tzinfo=offset)) == datetime(
+        2025, 12, 31, 17, 30, tzinfo=timezone.utc
+    )
     app.config["SESSION_IDLE_TIMEOUT_MINUTES"] = -1
     assert service._timeout("SESSION_IDLE_TIMEOUT_MINUTES") == timedelta(minutes=1)
 
@@ -94,7 +109,9 @@ def test_validation_rejects_other_owner_and_unknown_record(app, make_user):
         assert not service.validate_and_touch(user)
 
 
-def test_rotation_keeps_existing_revocation_and_rejects_inactive_login(app, db, make_user, monkeypatch):
+def test_rotation_keeps_existing_revocation_and_rejects_inactive_login(
+    app, db, make_user, monkeypatch
+):
     user = make_user()
     with app.test_request_context("/login"):
         old = service.create_session(user)
@@ -111,7 +128,9 @@ def test_rotation_keeps_existing_revocation_and_rejects_inactive_login(app, db, 
         assert "_user_id" not in session and service.SESSION_TOKEN_KEY not in session
 
 
-def test_activity_throttle_skips_then_persists_at_boundary(app, db, make_user, monkeypatch):
+def test_activity_throttle_skips_then_persists_at_boundary(
+    app, db, make_user, monkeypatch
+):
     user = make_user()
     now = datetime(2026, 1, 1, tzinfo=timezone.utc)
     app.config.update(SESSION_ACTIVITY_UPDATE_SECONDS=60)

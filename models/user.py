@@ -40,22 +40,32 @@ class User(UserMixin, db.Model):
     __tablename__ = "users"
 
     id: Mapped[int] = db.Column(db.Integer, primary_key=True)
-    username: Mapped[str] = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    username: Mapped[str] = db.Column(
+        db.String(64), unique=True, nullable=False, index=True
+    )
     password_hash: Mapped[str] = db.Column(db.String(255), nullable=False)
-    created_at: Mapped[datetime] = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
+    created_at: Mapped[datetime] = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=_utcnow
+    )
     updated_at: Mapped[datetime] = db.Column(
         db.DateTime(timezone=True), nullable=False, default=_utcnow, onupdate=_utcnow
     )
     # Column, not the UserMixin property: a disabled account can never sign in
     # by face or by password, but its history is preserved.
-    is_active: Mapped[bool] = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    is_active: Mapped[bool] = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("true")
+    )
     failed_login_attempts: Mapped[int] = db.Column(
         db.Integer, nullable=False, default=0, server_default=db.text("0")
     )
-    locked_until: Mapped[datetime | None] = db.Column(db.DateTime(timezone=True), nullable=True)
+    locked_until: Mapped[datetime | None] = db.Column(
+        db.DateTime(timezone=True), nullable=True
+    )
     # Stable opaque WebAuthn user handle. It is created on first passkey setup
     # and contains no username or other identifying information.
-    webauthn_user_handle: Mapped[bytes | None] = db.Column(db.LargeBinary(64), nullable=True, unique=True)
+    webauthn_user_handle: Mapped[bytes | None] = db.Column(
+        db.LargeBinary(64), nullable=True, unique=True
+    )
 
     # -- Relationships -----------------------------------------------------
     # Deleting a user removes their biometric data and their history with them.
@@ -105,7 +115,9 @@ class User(UserMixin, db.Model):
     # -- Password handling -------------------------------------------------
     def set_password(self, password: str) -> None:
         """Hash *password* with PBKDF2-SHA256 and store the hash."""
-        self.password_hash = generate_password_hash(password, method="pbkdf2:sha256:600000")
+        self.password_hash = generate_password_hash(
+            password, method="pbkdf2:sha256:600000"
+        )
 
     def check_password(self, password: str) -> bool:
         """Return True when *password* matches the stored hash."""

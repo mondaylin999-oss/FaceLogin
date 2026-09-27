@@ -10,7 +10,9 @@ def register_blueprints(app):
     try:
         from routes.passkey import bp as passkey_bp
     except ModuleNotFoundError:
-        app.logger.warning("Passkey routes disabled because the optional 'webauthn' package is not installed.")
+        app.logger.warning(
+            "Passkey routes disabled because the optional 'webauthn' package is not installed."
+        )
         return
 
     app.register_blueprint(passkey_bp)

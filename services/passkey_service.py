@@ -16,14 +16,19 @@ try:
         verify_registration_response,
     )
     from webauthn.helpers import options_to_json_dict
-    from webauthn.helpers.exceptions import InvalidAuthenticationResponse, InvalidRegistrationResponse
+    from webauthn.helpers.exceptions import (
+        InvalidAuthenticationResponse,
+        InvalidRegistrationResponse,
+    )
     from webauthn.helpers.structs import (
         AuthenticatorSelectionCriteria,
         PublicKeyCredentialDescriptor,
         ResidentKeyRequirement,
         UserVerificationRequirement,
     )
-except ModuleNotFoundError:  # pragma: no cover - exercised only when optional dependency is absent
+except (
+    ModuleNotFoundError
+):  # pragma: no cover - exercised only when optional dependency is absent
     base64url_to_bytes = None
     generate_authentication_options = None
     generate_registration_options = None
@@ -31,7 +36,9 @@ except ModuleNotFoundError:  # pragma: no cover - exercised only when optional d
     verify_registration_response = None
     options_to_json_dict = None
     InvalidAuthenticationResponse = InvalidRegistrationResponse = Exception
-    AuthenticatorSelectionCriteria = PublicKeyCredentialDescriptor = ResidentKeyRequirement = UserVerificationRequirement = None
+    AuthenticatorSelectionCriteria = PublicKeyCredentialDescriptor = (
+        ResidentKeyRequirement
+    ) = UserVerificationRequirement = None
 
 from sqlalchemy.exc import IntegrityError
 
@@ -75,7 +82,8 @@ def registration_options(user: User, *, rp_id: str, rp_name: str, timeout_ms: in
         user_display_name=user.username,
         timeout=timeout_ms,
         exclude_credentials=[
-            PublicKeyCredentialDescriptor(id=bytes(item.credential_id)) for item in existing
+            PublicKeyCredentialDescriptor(id=bytes(item.credential_id))
+            for item in existing
         ],
         authenticator_selection=AuthenticatorSelectionCriteria(
             resident_key=ResidentKeyRequirement.REQUIRED,
@@ -110,7 +118,9 @@ def register_credential(
         ) from exc
 
     if PasskeyCredential.query.filter_by(credential_id=verified.credential_id).first():
-        raise PasskeyError("That passkey is already registered.", "duplicate_passkey", 409)
+        raise PasskeyError(
+            "That passkey is already registered.", "duplicate_passkey", 409
+        )
 
     transports = credential_payload.get("response", {}).get("transports", [])
     if not isinstance(transports, list):
@@ -124,7 +134,11 @@ def register_credential(
         rp_id=rp_id,
         name=clean_name,
         transports=json.dumps([str(value)[:32] for value in transports[:8]])[:255],
-        device_type=getattr(verified.credential_device_type, "value", str(verified.credential_device_type)),
+        device_type=getattr(
+            verified.credential_device_type,
+            "value",
+            str(verified.credential_device_type),
+        ),
         backed_up=bool(verified.credential_backed_up),
     )
     db.session.add(item)
@@ -132,7 +146,9 @@ def register_credential(
         db.session.commit()
     except IntegrityError as exc:
         db.session.rollback()
-        raise PasskeyError("That passkey is already registered.", "duplicate_passkey", 409) from exc
+        raise PasskeyError(
+            "That passkey is already registered.", "duplicate_passkey", 409
+        ) from exc
     return item
 
 
@@ -160,11 +176,17 @@ def authenticate(
     try:
         credential_id = base64url_to_bytes(encoded_id)
     except Exception as exc:
-        raise PasskeyError("The passkey response was invalid.", "invalid_passkey") from exc
+        raise PasskeyError(
+            "The passkey response was invalid.", "invalid_passkey"
+        ) from exc
 
-    item = PasskeyCredential.query.filter_by(credential_id=credential_id, rp_id=rp_id).first()
+    item = PasskeyCredential.query.filter_by(
+        credential_id=credential_id, rp_id=rp_id
+    ).first()
     if item is None:
-        raise PasskeyError("That passkey is not registered here.", "unknown_passkey", 401)
+        raise PasskeyError(
+            "That passkey is not registered here.", "unknown_passkey", 401
+        )
 
     try:
         verified = verify_authentication_response(

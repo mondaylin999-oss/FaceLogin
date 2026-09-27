@@ -107,7 +107,10 @@ def configure_logging(app) -> None:
         log_dir = Path(app.config["LOG_DIR"])
         log_dir.mkdir(parents=True, exist_ok=True)
         file_handler = logging.handlers.RotatingFileHandler(
-            log_dir / "facelogin.log", maxBytes=2_000_000, backupCount=5, encoding="utf-8"
+            log_dir / "facelogin.log",
+            maxBytes=2_000_000,
+            backupCount=5,
+            encoding="utf-8",
         )
         file_handler.setFormatter(fmt)
         file_handler.addFilter(fmt.redaction_filter)

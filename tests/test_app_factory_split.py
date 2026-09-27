@@ -57,7 +57,10 @@ def test_create_app_accepts_dependency_injections():
 
     app = create_app("testing", dependencies=deps)
 
-    assert app.extensions["facelogin.dependencies"].face_recognition is deps["face_recognition"]
+    assert (
+        app.extensions["facelogin.dependencies"].face_recognition
+        is deps["face_recognition"]
+    )
     assert app.extensions["facelogin.dependencies"].database is deps["database"]
     assert app.extensions["facelogin.dependencies"].clock is deps["clock"]
     assert app.extensions["facelogin.dependencies"].random is deps["random"]
@@ -83,7 +86,10 @@ def test_validate_app_config_rejects_invalid_production_settings():
         INSIGHTFACE_ROOT="/this/path/does/not/exist",
     )
 
-    with pytest.raises(ValueError, match="DATABASE_URL|SESSION_COOKIE_SECURE|TRUSTED_PROXY_COUNT|FACE_DISTANCE_THRESHOLD|RATELIMIT_LOGIN|INSIGHTFACE_ROOT"):
+    with pytest.raises(
+        ValueError,
+        match="DATABASE_URL|SESSION_COOKIE_SECURE|TRUSTED_PROXY_COUNT|FACE_DISTANCE_THRESHOLD|RATELIMIT_LOGIN|INSIGHTFACE_ROOT",
+    ):
         validate_app_config(app)
 
 
@@ -140,7 +146,9 @@ def test_resolve_feature_flags_respects_runtime_capabilities():
     assert flags.to_dict()["experimental"] is False
 
 
-def test_get_health_status_reports_app_database_model_and_storage_readiness(app, detector):
+def test_get_health_status_reports_app_database_model_and_storage_readiness(
+    app, detector
+):
     health = get_health_status(app)
 
     assert health.app is True
@@ -151,6 +159,7 @@ def test_get_health_status_reports_app_database_model_and_storage_readiness(app,
     assert health.to_dict()["database"] is True
 
     from services.face_service import get_face_service
+
     get_face_service(app.config)._analysis = None
     failing = get_health_status(app)
     assert failing.model is False
@@ -174,7 +183,10 @@ def test_get_app_version_metadata_reports_build_context():
     assert metadata.to_dict()["version"] == "1.2.3"
 
     app = create_app("testing")
-    assert app.extensions["facelogin.version"].version.startswith("0.") or app.extensions["facelogin.version"].version
+    assert (
+        app.extensions["facelogin.version"].version.startswith("0.")
+        or app.extensions["facelogin.version"].version
+    )
 
 
 def test_resolve_runtime_context_unifies_environment_feature_and_version_data():

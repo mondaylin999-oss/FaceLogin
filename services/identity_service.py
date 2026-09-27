@@ -61,7 +61,10 @@ def progress(user: User) -> EnrollmentProgress:
     required = int(current_app.config["MIN_FACE_SAMPLES"])
     target = int(current_app.config["MAX_FACE_SAMPLES"])
     return EnrollmentProgress(
-        captured=captured, required=required, target=target, can_finish=captured >= required
+        captured=captured,
+        required=required,
+        target=target,
+        can_finish=captured >= required,
     )
 
 
@@ -86,7 +89,9 @@ def cancel_enrollment(user: User) -> int:
     return len(rows)
 
 
-def add_sample(user: User, payload: str | bytes) -> tuple[EnrollmentProgress, FaceSample]:
+def add_sample(
+    user: User, payload: str | bytes
+) -> tuple[EnrollmentProgress, FaceSample]:
     """Validate one captured frame and stage it for *user*.
 
     Raises :class:`~services.face_service.FaceError` with a user-safe message
@@ -111,7 +116,9 @@ def add_sample(user: User, payload: str | bytes) -> tuple[EnrollmentProgress, Fa
     consistency_max = float(config["FACE_ENROLL_CONSISTENCY_MAX"])
     for existing in staged:
         try:
-            distance = service.cosine_distance(sample.embedding, existing.get_embedding())
+            distance = service.cosine_distance(
+                sample.embedding, existing.get_embedding()
+            )
         except ValueError:
             continue
         if distance > consistency_max:
@@ -127,7 +134,8 @@ def add_sample(user: User, payload: str | bytes) -> tuple[EnrollmentProgress, Fa
         if clash is not None:
             logger.warning(
                 "Blocked enrolment for user_id=%s: face already enrolled to user_id=%s",
-                user.id, clash,
+                user.id,
+                clash,
             )
             raise FaceError(
                 "already_registered",
@@ -154,7 +162,10 @@ def add_sample(user: User, payload: str | bytes) -> tuple[EnrollmentProgress, Fa
 
     logger.info(
         "Staged face sample %d/%d for user_id=%s (quality=%.2f)",
-        len(staged) + 1, target, user.id, sample.det_score,
+        len(staged) + 1,
+        target,
+        user.id,
+        sample.det_score,
     )
     return progress(user), sample
 
@@ -192,7 +203,9 @@ def finalise_enrollment(user: User) -> int:
     get_index().invalidate()
     logger.info(
         "Face enrolment complete for user_id=%s: %d sample(s) active, %d replaced.",
-        user.id, len(staged), len(previous),
+        user.id,
+        len(staged),
+        len(previous),
     )
     return len(staged)
 
@@ -265,7 +278,9 @@ def identify(probes: list[np.ndarray] | np.ndarray) -> MatchResult:
     if runner_up is not None and (runner_up - best_distance) < margin:
         logger.warning(
             "Ambiguous face match rejected: best=%.4f runner_up=%.4f margin=%.4f",
-            best_distance, runner_up, margin,
+            best_distance,
+            runner_up,
+            margin,
         )
         return MatchResult(False, None, best_distance, runner_up, "ambiguous")
 
@@ -274,7 +289,9 @@ def identify(probes: list[np.ndarray] | np.ndarray) -> MatchResult:
     if user is None:
         return MatchResult(False, None, best_distance, runner_up, "no_match")
     if not user.is_active:
-        return MatchResult(False, best_user_id, best_distance, runner_up, "inactive_account")
+        return MatchResult(
+            False, best_user_id, best_distance, runner_up, "inactive_account"
+        )
 
     return MatchResult(True, best_user_id, best_distance, runner_up, "matched")
 
@@ -300,7 +317,9 @@ def verify_against_user(user: User, probe: np.ndarray) -> tuple[bool, float | No
     return best <= threshold, best
 
 
-def _find_conflicting_owner(embedding: np.ndarray, *, exclude_user_id: int) -> int | None:
+def _find_conflicting_owner(
+    embedding: np.ndarray, *, exclude_user_id: int
+) -> int | None:
     """Return the id of another user whose enrolled face matches *embedding*."""
     threshold = float(current_app.config["FACE_DISTANCE_THRESHOLD"])
     for candidate in get_index().search(embedding, top_k=5):
@@ -342,7 +361,9 @@ def _store_image(image: np.ndarray, sample: FaceSample) -> str | None:
         if crop.size == 0:
             return None
         name = f"{datetime.now(timezone.utc):%Y%m%d}_{secrets.token_hex(16)}.jpg"
-        cv2.imwrite(str(_upload_dir() / name), crop, [int(cv2.IMWRITE_JPEG_QUALITY), 90])
+        cv2.imwrite(
+            str(_upload_dir() / name), crop, [int(cv2.IMWRITE_JPEG_QUALITY), 90]
+        )
         return name
     except Exception:  # pragma: no cover - disk failure must not block login
         logger.exception("Could not write a face crop; continuing without it.")

@@ -35,7 +35,11 @@ class SessionRecord(db.Model):
     ip_address = db.Column(db.String(64), nullable=True)
     user_agent = db.Column(db.String(255), nullable=True)
     is_revoked = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=db.text("false"), index=True
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=db.text("false"),
+        index=True,
     )
     revoked_at = db.Column(db.DateTime(timezone=True), nullable=True)
     revocation_reason = db.Column(db.String(80), nullable=True)

@@ -43,7 +43,9 @@ def _expiry_reason(record: SessionRecord, now: datetime) -> str | None:
     """Return the timeout that has expired, with absolute lifetime taking priority."""
     if now - _as_utc(record.created_at) >= _timeout("SESSION_ABSOLUTE_TIMEOUT_MINUTES"):
         return "absolute_timeout"
-    if now - _as_utc(record.last_activity_at) >= _timeout("SESSION_IDLE_TIMEOUT_MINUTES"):
+    if now - _as_utc(record.last_activity_at) >= _timeout(
+        "SESSION_IDLE_TIMEOUT_MINUTES"
+    ):
         return "idle_timeout"
     return None
 

@@ -1,6 +1,4 @@
 import logging
-import os
-from pathlib import Path
 
 from flask import Flask
 
@@ -13,10 +11,7 @@ from app_factory.configuration import (
     validate_secret_key,
 )
 from app_factory.dependencies import AppDependencies
-from app_factory.environment import detect_environment_capabilities
-from app_factory.features import resolve_feature_flags
 from app_factory.runtime import resolve_runtime_context
-from app_factory.version import get_app_version_metadata
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
@@ -47,11 +42,15 @@ def create_app(
         if overrides:
             app.config.update(overrides)
 
-    app_dependencies = startup_call("configuration", AppDependencies.from_mapping, dependencies)
+    app_dependencies = startup_call(
+        "configuration", AppDependencies.from_mapping, dependencies
+    )
     app_dependencies.apply_to_config(app.config)
     app.extensions["facelogin.dependencies"] = app_dependencies
 
-    runtime = startup_call("configuration", resolve_runtime_context, app.config, app.config, app.name)
+    runtime = startup_call(
+        "configuration", resolve_runtime_context, app.config, app.config, app.name
+    )
     app.extensions["facelogin.runtime"] = runtime
     app.extensions["facelogin.environment"] = runtime.capabilities
     app.extensions["facelogin.features"] = runtime.feature_flags
@@ -86,9 +85,17 @@ def create_app(
     )
 
     from services.incident_service import incident_safe_mode
+
     if incident_safe_mode(app.config):
-        logger.warning("Incident-safe mode enabled; face login disabled", extra={"event": "security.incident_safe_mode"})
-    if app.config["FACE_EAGER_LOAD"] and not app.config["TESTING"] and not incident_safe_mode(app.config):
+        logger.warning(
+            "Incident-safe mode enabled; face login disabled",
+            extra={"event": "security.incident_safe_mode"},
+        )
+    if (
+        app.config["FACE_EAGER_LOAD"]
+        and not app.config["TESTING"]
+        and not incident_safe_mode(app.config)
+    ):
         preload_face_model(app)
 
     return app

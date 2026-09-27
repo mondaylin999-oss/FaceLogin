@@ -13,6 +13,7 @@ def register_cli(app: Flask) -> None:
     def evaluate_alerts_command() -> None:
         """Evaluate collected aggregate JSON from stdin; no notifications sent."""
         from services.alert_service import evaluate_alerts
+
         try:
             payload = click.get_text_stream("stdin").read(1_000_001)
             if len(payload) > 1_000_000:
@@ -59,7 +60,9 @@ def register_cli(app: Flask) -> None:
 
         click.secho("Database connection OK", fg="green")
         click.echo(f"  users      : {User.query.count()}")
-        click.echo(f"  face_data  : {FaceData.query.filter_by(is_active=True).count()} active")
+        click.echo(
+            f"  face_data  : {FaceData.query.filter_by(is_active=True).count()} active"
+        )
         click.echo(f"  login_logs : {LoginLog.query.count()}")
 
     @app.cli.command("create-user")
@@ -111,15 +114,20 @@ def register_cli(app: Flask) -> None:
             removed = purge_expired_images()
         except Exception:
             logging.getLogger("facelogin.cleanup").error(
-                "Face-image cleanup failed", extra={"event": "cleanup.face_images.failed"},
+                "Face-image cleanup failed",
+                extra={"event": "cleanup.face_images.failed"},
             )
             from extensions import db
+
             try:
                 db.session.rollback()
             finally:
-                raise click.ClickException("Face-image cleanup failed. Check database and storage availability; review server logs.") from None
+                raise click.ClickException(
+                    "Face-image cleanup failed. Check database and storage availability; review server logs."
+                ) from None
         logging.getLogger("facelogin.cleanup").info(
-            "Face-image cleanup completed", extra={"event": "cleanup.face_images.completed"},
+            "Face-image cleanup completed",
+            extra={"event": "cleanup.face_images.completed"},
         )
         click.secho(f"Removed {removed} expired face crop(s).", fg="green")
 
@@ -127,13 +135,27 @@ def register_cli(app: Flask) -> None:
     def check_config() -> None:
         """Print the effective configuration (secrets redacted)."""
         keys = [
-            "ENV_NAME", "DEBUG", "FACE_DISTANCE_THRESHOLD", "FACE_MATCH_MARGIN",
-            "MAX_FACE_SAMPLES", "MIN_FACE_SAMPLES", "INSIGHTFACE_MODEL",
-            "INSIGHTFACE_PROVIDERS", "LIVENESS_ENABLED", "LIVENESS_CHALLENGE_COUNT",
-            "SESSION_COOKIE_SECURE", "RATELIMIT_ENABLED", "STORE_FACE_IMAGES",
-            "SECURITY_HEADERS_ENABLED", "TRUSTED_PROXY_COUNT",
+            "ENV_NAME",
+            "DEBUG",
+            "FACE_DISTANCE_THRESHOLD",
+            "FACE_MATCH_MARGIN",
+            "MAX_FACE_SAMPLES",
+            "MIN_FACE_SAMPLES",
+            "INSIGHTFACE_MODEL",
+            "INSIGHTFACE_PROVIDERS",
+            "LIVENESS_ENABLED",
+            "LIVENESS_CHALLENGE_COUNT",
+            "SESSION_COOKIE_SECURE",
+            "RATELIMIT_ENABLED",
+            "STORE_FACE_IMAGES",
+            "SECURITY_HEADERS_ENABLED",
+            "TRUSTED_PROXY_COUNT",
         ]
-        click.echo(f"{'DATABASE_URL':<28} {safe_db_label(app.config['SQLALCHEMY_DATABASE_URI'])}")
-        click.echo(f"{'SECRET_KEY':<28} {'set (' + str(len(app.config['SECRET_KEY'])) + ' chars)'}")
+        click.echo(
+            f"{'DATABASE_URL':<28} {safe_db_label(app.config['SQLALCHEMY_DATABASE_URI'])}"
+        )
+        click.echo(
+            f"{'SECRET_KEY':<28} {'set (' + str(len(app.config['SECRET_KEY'])) + ' chars)'}"
+        )
         for key in keys:
             click.echo(f"{key:<28} {app.config.get(key)}")

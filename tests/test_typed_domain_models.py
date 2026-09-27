@@ -19,7 +19,9 @@ def test_api_error_is_typed_and_serializable():
 
 
 def test_api_success_is_typed_and_serializable():
-    success = ApiSuccess(message="Welcome back.", status=200, payload={"redirect": "/dashboard"})
+    success = ApiSuccess(
+        message="Welcome back.", status=200, payload={"redirect": "/dashboard"}
+    )
     payload = success.to_dict()
 
     assert payload["success"] is True

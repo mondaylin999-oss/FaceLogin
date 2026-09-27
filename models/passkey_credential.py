@@ -18,7 +18,10 @@ class PasskeyCredential(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(
-        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     credential_id = db.Column(db.LargeBinary, nullable=False, unique=True)
     public_key = db.Column(db.LargeBinary, nullable=False)
@@ -27,15 +30,15 @@ class PasskeyCredential(db.Model):
     name = db.Column(db.String(80), nullable=False, default="Passkey")
     transports = db.Column(db.String(255), nullable=True)
     device_type = db.Column(db.String(32), nullable=True)
-    backed_up = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("false"))
+    backed_up = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.text("false")
+    )
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
     last_used_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     user = db.relationship("User", back_populates="passkeys")
 
-    __table_args__ = (
-        db.Index("ix_passkey_credentials_user_rp", "user_id", "rp_id"),
-    )
+    __table_args__ = (db.Index("ix_passkey_credentials_user_rp", "user_id", "rp_id"),)
 
     def to_safe_dict(self) -> dict:
         return {
@@ -45,5 +48,7 @@ class PasskeyCredential(db.Model):
             "device_type": self.device_type,
             "backed_up": self.backed_up,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "last_used_at": self.last_used_at.isoformat() if self.last_used_at else None,
+            "last_used_at": (
+                self.last_used_at.isoformat() if self.last_used_at else None
+            ),
         }

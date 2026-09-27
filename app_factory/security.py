@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import Flask, current_app, g, jsonify, render_template, request, session
+from flask import Flask, current_app, g, render_template, request, session
 from flask_login import current_user, logout_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.exc import SQLAlchemyError
@@ -73,7 +73,9 @@ def register_request_hooks(app: Flask) -> None:
             "csp_nonce": getattr(request, "csp_nonce", ""),
             "current_year": datetime.now(timezone.utc).year,
             "liveness_enabled": bool(current_app.config["LIVENESS_ENABLED"]),
-            "diagnostics_allowed": can_view_diagnostics(current_user, current_app.config),
+            "diagnostics_allowed": can_view_diagnostics(
+                current_user, current_app.config
+            ),
             "face_login_enabled": face_login_enabled(current_app.config),
         }
 
@@ -87,37 +89,57 @@ def register_error_handlers(app: Flask) -> None:
     def respond(status: int, message: str, code: str, title: str, hint: str = ""):
         if wants_json():
             return ApiError(message=message, code=code, status=status).as_response()
-        return render_template(
-            "error.html", status=status, title=title, message=message, hint=hint
-        ), status
+        return (
+            render_template(
+                "error.html", status=status, title=title, message=message, hint=hint
+            ),
+            status,
+        )
 
     @app.errorhandler(400)
     def bad_request(_error):
-        return respond(400, "That request could not be understood.", "bad_request", "Bad request")
+        return respond(
+            400, "That request could not be understood.", "bad_request", "Bad request"
+        )
 
     @app.errorhandler(401)
     def unauthorised(_error):
-        return respond(401, "You need to sign in to see that page.", "unauthorized", "Sign in required")
+        return respond(
+            401,
+            "You need to sign in to see that page.",
+            "unauthorized",
+            "Sign in required",
+        )
 
     @app.errorhandler(403)
     def forbidden(_error):
-        return respond(403, "You do not have access to that page.", "forbidden", "Not allowed")
+        return respond(
+            403, "You do not have access to that page.", "forbidden", "Not allowed"
+        )
 
     @app.errorhandler(404)
     def not_found(_error):
         return respond(
-            404, "We could not find that page.", "not_found", "Page not found",
+            404,
+            "We could not find that page.",
+            "not_found",
+            "Page not found",
             "Check the address, or go back to your dashboard.",
         )
 
     @app.errorhandler(405)
     def method_not_allowed(_error):
-        return respond(405, "That action is not allowed here.", "method_not_allowed", "Not allowed")
+        return respond(
+            405, "That action is not allowed here.", "method_not_allowed", "Not allowed"
+        )
 
     @app.errorhandler(413)
     def payload_too_large(_error):
         return respond(
-            413, "That image is too large. Please try again.", "too_large", "Upload too large"
+            413,
+            "That image is too large. Please try again.",
+            "too_large",
+            "Upload too large",
         )
 
     @app.errorhandler(429)
@@ -132,7 +154,9 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(CSRFError)
     def csrf_error(error: CSRFError):
-        logger.warning("CSRF validation failed", extra={"event": "security.csrf_failed"})
+        logger.warning(
+            "CSRF validation failed", extra={"event": "security.csrf_failed"}
+        )
         return respond(
             400,
             "Your session expired. Please reload the page and try again.",
@@ -166,6 +190,7 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(SQLAlchemyError)
     def database_error(error: SQLAlchemyError):
         from services.metrics import record_database_failure
+
         record_database_failure(error)
         db.session.rollback()
         logger.exception(
@@ -187,7 +212,10 @@ def register_error_handlers(app: Flask) -> None:
         db.session.rollback()
         logger.exception(
             "Unhandled request error",
-            extra={"event": "application.unhandled_error", "error_type": type(error).__name__},
+            extra={
+                "event": "application.unhandled_error",
+                "error_type": type(error).__name__,
+            },
         )
         if app.debug:
             raise error

@@ -94,7 +94,9 @@ def register_user(username: str, password: str, confirmation: str) -> AuthResult
     except SQLAlchemyError:
         _record_failed_registration("server_error")
         return AuthResult(
-            False, None, "We could not create your account right now. Please try again.",
+            False,
+            None,
+            "We could not create your account right now. Please try again.",
             "server_error",
         )
 
@@ -132,7 +134,9 @@ def _record_failed_login(user: User) -> None:
     user.locked_until = _now_utc() + timedelta(seconds=wait_seconds)
     db.session.add(user)
     db.session.commit()
-    record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
+    record_security_event(
+        user, "failed_login", details=f"account_locked:{wait_seconds}s"
+    )
 
 
 def _clear_failed_login_state(user: User) -> None:
@@ -154,7 +158,9 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
     locked_until = _as_utc(user.locked_until) if user is not None else None
     if user is not None and locked_until is not None and locked_until > _now_utc():
         wait_seconds = max(1, int((locked_until - _now_utc()).total_seconds()))
-        record_security_event(user, "failed_login", details=f"account_locked:{wait_seconds}s")
+        record_security_event(
+            user, "failed_login", details=f"account_locked:{wait_seconds}s"
+        )
         if current_app.config.get("LOGIN_LOCKOUT_REVEAL", True):
             return AuthResult(
                 False,
@@ -188,7 +194,9 @@ def authenticate_password(username: str | None, password: str | None) -> AuthRes
         logger.warning("Sign-in refused for disabled account user_id=%s", user.id)
         record_security_event(user, "failed_login", details="account_disabled")
         return AuthResult(
-            False, None, "This account has been disabled. Please contact an administrator.",
+            False,
+            None,
+            "This account has been disabled. Please contact an administrator.",
             "account_disabled",
         )
 
@@ -201,7 +209,9 @@ def process_password_login(username: str | None, password: str | None) -> AuthRe
     return authenticate_password(username, password)
 
 
-def resolve_after_login_target(raw_target: str | None, *, fallback_url: str = "/dashboard") -> str:
+def resolve_after_login_target(
+    raw_target: str | None, *, fallback_url: str = "/dashboard"
+) -> str:
     """Return a safe internal target for a post-login redirect."""
     from urllib.parse import urlparse
 
@@ -214,7 +224,11 @@ def resolve_after_login_target(raw_target: str | None, *, fallback_url: str = "/
 
     if not has_request_context():
         parsed = urlparse(raw_target)
-        if parsed.scheme in ("", "http", "https") and not parsed.netloc and not raw_target.startswith("//"):
+        if (
+            parsed.scheme in ("", "http", "https")
+            and not parsed.netloc
+            and not raw_target.startswith("//")
+        ):
             return raw_target if raw_target.startswith("/") else fallback_url
         return fallback_url
 
@@ -229,27 +243,39 @@ def change_password(
 ) -> AuthResult:
     """Change a password after re-verifying the current one."""
     if not user.check_password(current_password):
-        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_credentials")
+        login_service.record_login(
+            user, LoginMethod.PASSWORD, success=False, detail="invalid_credentials"
+        )
         record_security_event(user, "failed_login", details="invalid_credentials")
-        return AuthResult(False, None, "Your current password is incorrect.", "invalid_credentials")
+        return AuthResult(
+            False, None, "Your current password is incorrect.", "invalid_credentials"
+        )
 
     ok, message = validate_password(new_password, user.username)
     if not ok:
-        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        login_service.record_login(
+            user, LoginMethod.PASSWORD, success=False, detail="invalid_input"
+        )
         record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(False, None, message, "invalid_input")
 
     ok, message = validate_password_confirmation(new_password, confirmation)
     if not ok:
-        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        login_service.record_login(
+            user, LoginMethod.PASSWORD, success=False, detail="invalid_input"
+        )
         record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(False, None, message, "invalid_input")
 
     if user.check_password(new_password):
-        login_service.record_login(user, LoginMethod.PASSWORD, success=False, detail="invalid_input")
+        login_service.record_login(
+            user, LoginMethod.PASSWORD, success=False, detail="invalid_input"
+        )
         record_security_event(user, "failed_login", details="invalid_input")
         return AuthResult(
-            False, None, "Your new password must be different from the current one.",
+            False,
+            None,
+            "Your new password must be different from the current one.",
             "invalid_input",
         )
 
@@ -258,7 +284,9 @@ def change_password(
             user.set_password(new_password)
     except SQLAlchemyError:
         return AuthResult(
-            False, None, "We could not change your password right now. Please try again.",
+            False,
+            None,
+            "We could not change your password right now. Please try again.",
             "server_error",
         )
 

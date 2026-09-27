@@ -24,9 +24,16 @@ def init_extensions(app):
         if _wants_json():
             from flask import jsonify
 
-            return jsonify(
-                {"success": False, "message": "Please sign in first.", "code": "unauthorized"}
-            ), 401
+            return (
+                jsonify(
+                    {
+                        "success": False,
+                        "message": "Please sign in first.",
+                        "code": "unauthorized",
+                    }
+                ),
+                401,
+            )
         from flask import flash, redirect, request, url_for
 
         flash("Please sign in to continue.", "warning")

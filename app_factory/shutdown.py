@@ -74,10 +74,15 @@ def configure_shutdown(app):
     def admission_gate(environ, start_response):
         if not controller.enter():
             body = b'{"status":"shutting_down"}'
-            start_response("503 Service Unavailable", [
-                ("Content-Type", "application/json"), ("Content-Length", str(len(body))),
-                ("Cache-Control", "no-store"), ("Retry-After", "5"),
-            ])
+            start_response(
+                "503 Service Unavailable",
+                [
+                    ("Content-Type", "application/json"),
+                    ("Content-Length", str(len(body))),
+                    ("Cache-Control", "no-store"),
+                    ("Retry-After", "5"),
+                ],
+            )
             return [body]
         try:
             return TrackedResponse(original(environ, start_response), controller)
@@ -90,6 +95,7 @@ def configure_shutdown(app):
 
 def close_database_pools(app):
     from extensions import db
+
     with app.app_context():
         db.session.remove()
         for engine in db.engines.values():

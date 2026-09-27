@@ -31,7 +31,7 @@ def main() -> None:
     _replace(
         package_dir / "transform" / "__init__.py",
         "__getattr__, __dir__, __all__ = _lazy.attach_stub(__name__, __file__)",
-        "from ._geometric import SimilarityTransform\n\n__all__ = [\"SimilarityTransform\"]",
+        'from ._geometric import SimilarityTransform\n\n__all__ = ["SimilarityTransform"]',
     )
     _replace(
         package_dir / "__init__.py",

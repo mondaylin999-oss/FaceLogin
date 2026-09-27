@@ -39,19 +39,19 @@ def test_public_dict_never_leaks_the_hash(make_user):
 # --- 2. Validation ------------------------------------------------------
 def test_username_rules():
     assert validate_username("alice")[0] is True
-    assert validate_username("al")[0] is False           # too short
-    assert validate_username("a" * 40)[0] is False       # too long
+    assert validate_username("al")[0] is False  # too short
+    assert validate_username("a" * 40)[0] is False  # too long
     assert validate_username("has space")[0] is False
     assert validate_username("drop;table")[0] is False
-    assert validate_username("admin")[0] is False        # reserved
+    assert validate_username("admin")[0] is False  # reserved
     assert validate_username("")[0] is False
 
 
 def test_password_rules():
     assert validate_password("Str0ngPass!1")[0] is True
-    assert validate_password("short1!")[0] is False      # < 12
-    assert validate_password("password")[0] is False     # common
-    assert validate_password("aaaaaaaa1")[0] is False    # too repetitive
+    assert validate_password("short1!")[0] is False  # < 12
+    assert validate_password("password")[0] is False  # common
+    assert validate_password("aaaaaaaa1")[0] is False  # too repetitive
     assert validate_password("LongPasswordOnly")[0] is True
     assert validate_password("Str0ngPass!1", username="Str0ngPass!1")[0] is False
 
@@ -67,7 +67,9 @@ def test_password_rejected_when_breached_password_check_matches(monkeypatch):
 
 
 def test_long_letters_only_password_is_allowed(monkeypatch):
-    monkeypatch.setattr("utils.validators.is_password_breached", lambda _password: False)
+    monkeypatch.setattr(
+        "utils.validators.is_password_breached", lambda _password: False
+    )
     ok, message = validate_password("LongPasswordOnly")
     assert ok is True, message
 
@@ -94,7 +96,9 @@ def test_registration_rejects_a_duplicate_username(client, make_user):
     assert User.query.filter_by(username="alice").count() == 1
 
 
-def test_registration_rejects_a_duplicate_username_case_insensitively(client, make_user):
+def test_registration_rejects_a_duplicate_username_case_insensitively(
+    client, make_user
+):
     make_user("alice", PASSWORD)
     response = client.post(
         "/register",
@@ -105,12 +109,14 @@ def test_registration_rejects_a_duplicate_username_case_insensitively(client, ma
     assert User.query.count() == 1
 
 
-
-
 def test_registration_rejects_mismatched_confirmation(client):
     response = client.post(
         "/register",
-        data={"username": "newbie", "password": PASSWORD, "confirm_password": "Different1!"},
+        data={
+            "username": "newbie",
+            "password": PASSWORD,
+            "confirm_password": "Different1!",
+        },
     )
     assert response.status_code == 400
     assert b"do not match" in response.data
@@ -128,7 +134,9 @@ def test_registration_is_logged(client, db):
 
 
 def test_failed_registration_leaves_no_partial_rows(client, db):
-    client.post("/register", data={"username": "x", "password": "y", "confirm_password": "y"})
+    client.post(
+        "/register", data={"username": "x", "password": "y", "confirm_password": "y"}
+    )
     assert User.query.count() == 0
     assert LoginLog.query.count() == 0
 
@@ -161,7 +169,9 @@ def test_correct_password_signs_in_and_is_logged(client, make_user, db):
 
 def test_wrong_password_is_refused_and_logged(client, make_user, db):
     make_user("alice", PASSWORD)
-    response = client.post("/login", data={"username": "alice", "password": "Wr0ngPass!"})
+    response = client.post(
+        "/login", data={"username": "alice", "password": "Wr0ngPass!"}
+    )
     assert response.status_code == 401
     assert LoginLog.query.filter_by(success=False).count() == 1
     assert client.get("/dashboard").status_code == 302  # still anonymous
@@ -189,15 +199,21 @@ def test_disabled_account_cannot_sign_in(client, make_user):
     assert response.status_code == 401
 
 
-def test_disabled_account_login_attempt_is_logged_as_a_security_event(client, make_user, db):
+def test_disabled_account_login_attempt_is_logged_as_a_security_event(
+    client, make_user, db
+):
     user = make_user("ghost", PASSWORD, active=False)
     response = client.post("/login", data={"username": "ghost", "password": PASSWORD})
     assert response.status_code == 401
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_login").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="failed_login"
+    ).one()
     assert event.details == "account_disabled"
 
 
-def test_locked_account_login_attempt_is_logged_as_a_security_event(client, make_user, db):
+def test_locked_account_login_attempt_is_logged_as_a_security_event(
+    client, make_user, db
+):
     user = make_user("alice", PASSWORD)
     user.locked_until = datetime.now(timezone.utc) + timedelta(minutes=5)
     user.failed_login_attempts = 5
@@ -206,7 +222,9 @@ def test_locked_account_login_attempt_is_logged_as_a_security_event(client, make
 
     response = client.post("/login", data={"username": "alice", "password": PASSWORD})
     assert response.status_code == 401
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_login").first()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="failed_login"
+    ).first()
     assert event is not None
     assert event.details.startswith("account_locked:")
 
@@ -234,7 +252,9 @@ def test_sign_in_is_case_insensitive_on_the_username(client, make_user):
 def test_password_fallback_page_works(client, make_user):
     make_user("alice", PASSWORD)
     assert client.get("/password-login?reason=face").status_code == 200
-    response = client.post("/password-login", data={"username": "alice", "password": PASSWORD})
+    response = client.post(
+        "/password-login", data={"username": "alice", "password": PASSWORD}
+    )
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")
 
@@ -243,7 +263,11 @@ def test_open_redirect_is_blocked(client, make_user):
     make_user("alice", PASSWORD)
     response = client.post(
         "/login",
-        data={"username": "alice", "password": PASSWORD, "next": "https://evil.example/steal"},
+        data={
+            "username": "alice",
+            "password": PASSWORD,
+            "next": "https://evil.example/steal",
+        },
     )
     assert "evil.example" not in response.headers["Location"]
 
@@ -258,12 +282,18 @@ def test_logout_ends_the_session(client, logged_in):
 
 def test_logout_requires_post(client, logged_in):
     logged_in("alice", PASSWORD)
-    assert client.get("/logout").status_code == 302   # redirect, not an action
+    assert client.get("/logout").status_code == 302  # redirect, not an action
     assert client.get("/dashboard").status_code == 200  # still signed in
 
 
 def test_protected_pages_redirect_anonymous_visitors(client):
-    for path in ("/dashboard", "/login-history", "/profile", "/sessions", "/face/register"):
+    for path in (
+        "/dashboard",
+        "/login-history",
+        "/profile",
+        "/sessions",
+        "/face/register",
+    ):
         response = client.get(path)
         assert response.status_code == 302, path
         assert "/login" in response.headers["Location"], path
@@ -277,7 +307,9 @@ def test_protected_api_returns_json_401_not_a_redirect(client):
 
 def test_one_user_cannot_see_another_users_history(client, make_user, db, logged_in):
     other = make_user("bob", PASSWORD)
-    db.session.add(LoginLog(user_id=other.id, login_method=LoginMethod.FACE, success=True))
+    db.session.add(
+        LoginLog(user_id=other.id, login_method=LoginMethod.FACE, success=True)
+    )
     db.session.commit()
 
     logged_in("alice", PASSWORD)
@@ -371,7 +403,9 @@ def test_successful_password_login_creates_security_event(client, make_user):
         follow_redirects=False,
     )
     assert response.status_code == 302
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="login_success").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="login_success"
+    ).one()
     assert event.details == "password"
 
 
@@ -396,7 +430,9 @@ def test_password_change_succeeds(client, logged_in):
     )
     assert b"has been changed" in response.data
     assert User.query.get(user.id).check_password("BrandNew!2026")
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="password_changed").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="password_changed"
+    ).one()
     assert event.details == "password_changed"
 
 
@@ -417,9 +453,9 @@ def test_service_level_login_and_redirect_policy_are_domain_logic(make_user):
     assert result.user.username == "alice"
 
     assert auth_service.resolve_after_login_target("/dashboard") == "/dashboard"
-    assert auth_service.resolve_after_login_target("https://evil.example/steal").endswith(
-        "/dashboard"
-    )
+    assert auth_service.resolve_after_login_target(
+        "https://evil.example/steal"
+    ).endswith("/dashboard")
 
 
 # --- 7. Security headers ------------------------------------------------

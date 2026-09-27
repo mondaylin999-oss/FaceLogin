@@ -69,9 +69,15 @@ class Challenge:
 
 
 CHALLENGES: tuple[Challenge, ...] = (
-    Challenge("center", "Look straight at the camera.", "Keep your head level and still."),
-    Challenge("left", "Slowly turn your head to your LEFT.", "Keep your eyes on the screen."),
-    Challenge("right", "Slowly turn your head to your RIGHT.", "Keep your eyes on the screen."),
+    Challenge(
+        "center", "Look straight at the camera.", "Keep your head level and still."
+    ),
+    Challenge(
+        "left", "Slowly turn your head to your LEFT.", "Keep your eyes on the screen."
+    ),
+    Challenge(
+        "right", "Slowly turn your head to your RIGHT.", "Keep your eyes on the screen."
+    ),
 )
 
 _BY_KEY = {c.key: c for c in CHALLENGES}
@@ -186,8 +192,13 @@ class ChallengeSession:
 class ChallengeStore:
     """A small, thread-safe, self-expiring dictionary of live attempts."""
 
-    def __init__(self, max_sessions: int = 500, *, clock: Callable[[], float] | None = None,
-                 rng: ShuffleRandom | None = None) -> None:
+    def __init__(
+        self,
+        max_sessions: int = 500,
+        *,
+        clock: Callable[[], float] | None = None,
+        rng: ShuffleRandom | None = None,
+    ) -> None:
         self._sessions: dict[str, ChallengeSession] = {}
         self._lock = threading.Lock()
         self._max_sessions = max_sessions

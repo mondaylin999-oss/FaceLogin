@@ -36,7 +36,9 @@ def validate_postgres_test_url(raw):
 
 def schema_statement(action, schema):
     """Build DDL only for a generated test schema, never public or a user path."""
-    if action not in {"CREATE", "DROP"} or not re.fullmatch(r"facelogin_pytest_[0-9a-f]{32}", schema):
+    if action not in {"CREATE", "DROP"} or not re.fullmatch(
+        r"facelogin_pytest_[0-9a-f]{32}", schema
+    ):
         raise ValueError("Refusing DDL outside a generated FaceLogin test schema.")
     suffix = " CASCADE" if action == "DROP" else ""
     return text(f'{action} SCHEMA "{schema}"{suffix}')
@@ -55,15 +57,23 @@ def isolated_postgres_schema(raw_url):
     created = False
     try:
         with owner.begin() as connection:
-            if connection.execute(text("SELECT current_database()")).scalar_one() != url.database:
-                raise ValueError("Connected database is not the requested test database.")
+            if (
+                connection.execute(text("SELECT current_database()")).scalar_one()
+                != url.database
+            ):
+                raise ValueError(
+                    "Connected database is not the requested test database."
+                )
             connection.execute(schema_statement("CREATE", schema))
         created = True
         yield {
             "SQLALCHEMY_DATABASE_URI": url,
             "SQLALCHEMY_ENGINE_OPTIONS": {
                 "pool_pre_ping": True,
-                "connect_args": {"connect_timeout": 5, "options": f"-csearch_path={schema} -ctimezone=UTC"},
+                "connect_args": {
+                    "connect_timeout": 5,
+                    "options": f"-csearch_path={schema} -ctimezone=UTC",
+                },
             },
             "POSTGRES_TEST_SCHEMA": schema,
         }

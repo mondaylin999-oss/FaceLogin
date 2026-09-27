@@ -53,6 +53,7 @@ def _database_ready(app) -> bool:
                 connection.execute(select(*table.columns).limit(0))
     except (SQLAlchemyError, RuntimeError) as error:
         from services.metrics import record_database_failure
+
         record_database_failure(error)
         return False
     return True
@@ -66,6 +67,7 @@ def _model_ready(app) -> bool:
         return False
 
     from services.face_service import get_face_service
+
     try:
         return bool(get_face_service(config).is_loaded)
     except Exception:
@@ -115,10 +117,16 @@ def is_application_ready(app) -> bool:
             return False
         if app.config.get("RATELIMIT_ENABLED", True):
             from extensions import limiter
+
             if not limiter.storage.check():
                 return False
         from services.incident_service import incident_safe_mode
-        if app.config.get("READINESS_REQUIRE_FACE_MODEL", True) and not incident_safe_mode(app.config) and not _model_ready(app):
+
+        if (
+            app.config.get("READINESS_REQUIRE_FACE_MODEL", True)
+            and not incident_safe_mode(app.config)
+            and not _model_ready(app)
+        ):
             return False
         if app.config.get("STORE_FACE_IMAGES", False):
             path = Path(app.config["UPLOAD_FOLDER"])

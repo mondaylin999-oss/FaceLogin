@@ -19,5 +19,7 @@ if __name__ == "__main__":
     host = os.environ.get("FLASK_RUN_HOST", "127.0.0.1")
     port = int(os.environ.get("FLASK_RUN_PORT", "5000"))
     debug = bool(app.config.get("DEBUG")) and app.config["ENV_NAME"] != "production"
-    print(f"\n  FaceLogin is running at  http://{host}:{port}\n  Press CTRL+C to stop.\n")
+    print(
+        f"\n  FaceLogin is running at  http://{host}:{port}\n  Press CTRL+C to stop.\n"
+    )
     app.run(host=host, port=port, debug=debug, use_reloader=debug)

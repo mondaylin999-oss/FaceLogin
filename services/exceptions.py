@@ -48,7 +48,9 @@ class AppError(Exception):
 
 
 class ValidationError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -59,7 +61,9 @@ class ValidationError(AppError):
 
 
 class AuthenticationError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -70,7 +74,9 @@ class AuthenticationError(AppError):
 
 
 class AuthorizationError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -81,7 +87,9 @@ class AuthorizationError(AppError):
 
 
 class NotFoundError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -92,7 +100,9 @@ class NotFoundError(AppError):
 
 
 class RateLimitError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -103,7 +113,9 @@ class RateLimitError(AppError):
 
 
 class DependencyError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -114,7 +126,9 @@ class DependencyError(AppError):
 
 
 class ConfigurationError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -125,7 +139,9 @@ class ConfigurationError(AppError):
 
 
 class StorageError(AppError):
-    def __init__(self, code: str, message: str, *, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self, code: str, message: str, *, remediation_hint: str | None = None
+    ) -> None:
         super().__init__(
             code,
             message,
@@ -136,7 +152,14 @@ class StorageError(AppError):
 
 
 class FaceRecognitionError(AppError):
-    def __init__(self, code: str, message: str, *, http_status: int = 400, remediation_hint: str | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        *,
+        http_status: int = 400,
+        remediation_hint: str | None = None,
+    ) -> None:
         super().__init__(
             code,
             message,

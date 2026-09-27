@@ -1,14 +1,18 @@
 [tool.black]
+required-version = '26.5.1'
 target-version = ['py310']
-include = '(services/domain_models\.py|verify/ci_checks\.py|tests/test_ci_checks\.py|tests/test_migrations\.py|tests/test_static_types\.py)$'
+line-length = 88
+extend-exclude = '/(venv|\.venv|node_modules|\.claude)/'
 
 [tool.ruff]
+required-version = '==0.16.9'
 target-version = 'py310'
-extend-exclude = ['venv', '.venv', 'tests/browser_tools/node_modules']
+line-length = 88
+extend-exclude = ['venv', '.venv', '.claude', 'tests/browser_tools/node_modules']
 
 [tool.ruff.lint]
-# Initial correctness gate; task 137 expands style rules and formatting scope.
-select = ['E9', 'F63', 'F7', 'F82']
+# Ruff's default correctness/import rules; Black owns layout and line wrapping.
+select = ['E4', 'E7', 'E9', 'F']
 
 [tool.mypy]
 python_version = '3.10'

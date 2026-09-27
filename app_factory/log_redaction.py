@@ -26,10 +26,15 @@ _TEXT_PATTERNS = (
         r"redis(?:s)?|sqlite)://[^\s\"'<>]+",
         re.IGNORECASE,
     ),
-    re.compile(r"\b(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*:\s*[^\r\n,}]+", re.IGNORECASE),
+    re.compile(
+        r"\b(?:authorization|proxy-authorization|cookie|set-cookie|x-api-key)\s*:\s*[^\r\n,}]+",
+        re.IGNORECASE,
+    ),
     re.compile(r"\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/-]{4,}={0,2}", re.IGNORECASE),
     re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
-    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sb_secret_[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,})\b"),
+    re.compile(
+        r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sb_secret_[A-Za-z0-9_-]{16,}|sk-[A-Za-z0-9_-]{20,})\b"
+    ),
     re.compile(r"\b(?:/9j/|iVBORw0KGgo|UklGR|R0lGOD)[A-Za-z0-9+/=_-]{20,}"),
     re.compile(r"\b[A-Za-z0-9+/_-]{128,}={0,2}\b"),
     re.compile(r"\[(?:\s*-?\d+(?:\.\d+)?(?:e[+-]?\d+)?\s*,?){16,}\]", re.IGNORECASE),
@@ -43,7 +48,9 @@ _KEY_VALUE = re.compile(
     r"(?P<value>\[[^\]]*\]|\"(?:\\.|[^\"])*\"|'(?:\\.|[^'])*'|[^\s,;}]+)",
     re.IGNORECASE | re.DOTALL,
 )
-_STANDARD_RECORD_FIELDS = frozenset(logging.LogRecord("", 0, "", 0, "", (), None).__dict__)
+_STANDARD_RECORD_FIELDS = frozenset(
+    logging.LogRecord("", 0, "", 0, "", (), None).__dict__
+)
 _SAFE_EXTRA_FIELDS = frozenset({"event", "method", "status_code", "error_type"})
 
 
@@ -69,7 +76,10 @@ def redact_value(value, *, key: str | None = None, depth: int = 0):
     if isinstance(value, (bytes, bytearray, memoryview)):
         return REDACTED
     if isinstance(value, Mapping):
-        return {str(k): redact_value(v, key=str(k), depth=depth + 1) for k, v in value.items()}
+        return {
+            str(k): redact_value(v, key=str(k), depth=depth + 1)
+            for k, v in value.items()
+        }
     if isinstance(value, (list, tuple)):
         if len(value) >= 8 and all(isinstance(item, (int, float)) for item in value):
             return REDACTED
@@ -92,21 +102,35 @@ class SensitiveLogFilter(logging.Filter):
 
         user_id = getattr(record, "audit_user_id", None)
         if user_id is not None:
-            digest = hmac.new(self._secret_key, str(user_id).encode("utf-8"), hashlib.sha256).hexdigest()
+            digest = hmac.new(
+                self._secret_key, str(user_id).encode("utf-8"), hashlib.sha256
+            ).hexdigest()
             record.safe_user_identifier = f"u_{digest[:16]}"
             record.audit_user_id = None
 
         if record.exc_info:
-            record.error_type = getattr(record, "error_type", record.exc_info[0].__name__)
-            record.safe_stack = [
-                {"file": Path(frame.filename).name, "line": frame.lineno, "function": frame.name}
-                for frame in traceback.extract_tb(record.exc_info[2])
-            ] if record.exc_info[2] else []
+            record.error_type = getattr(
+                record, "error_type", record.exc_info[0].__name__
+            )
+            record.safe_stack = (
+                [
+                    {
+                        "file": Path(frame.filename).name,
+                        "line": frame.lineno,
+                        "function": frame.name,
+                    }
+                    for frame in traceback.extract_tb(record.exc_info[2])
+                ]
+                if record.exc_info[2]
+                else []
+            )
             record.exc_info = None
             record.exc_text = None
         record.stack_info = None
 
-        arguments = record.args.values() if isinstance(record.args, Mapping) else record.args
+        arguments = (
+            record.args.values() if isinstance(record.args, Mapping) else record.args
+        )
         if not isinstance(record.msg, str) or any(
             not isinstance(argument, (str, bool, int, float)) for argument in arguments
         ):
@@ -124,11 +148,21 @@ class SensitiveLogFilter(logging.Filter):
         record.message = record.msg
 
         for key, value in list(record.__dict__.items()):
-            if key in _STANDARD_RECORD_FIELDS or key in {"msg", "args", "message", "safe_stack", "safe_user_identifier", "_facelogin_redacted", "audit_user_id"}:
+            if key in _STANDARD_RECORD_FIELDS or key in {
+                "msg",
+                "args",
+                "message",
+                "safe_stack",
+                "safe_user_identifier",
+                "_facelogin_redacted",
+                "audit_user_id",
+            }:
                 continue
             if key in _SAFE_EXTRA_FIELDS:
                 record.__dict__[key] = redact_value(value, key=key)
             else:
-                record.__dict__[key] = REDACTED if isinstance(value, str) else redact_value(value, key=key)
+                record.__dict__[key] = (
+                    REDACTED if isinstance(value, str) else redact_value(value, key=key)
+                )
         record._facelogin_redacted = True
         return True

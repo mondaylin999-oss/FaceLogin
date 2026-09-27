@@ -116,7 +116,9 @@ def test_missing_passkey_registration_credential_is_audited(client, logged_in):
     assert response.status_code == 400
     assert response.get_json()["code"] == "missing_credential"
 
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is False
     assert entry.detail == "missing_credential"
     event = SecurityEvent.query.filter_by(
@@ -140,7 +142,9 @@ def test_passkey_registration_failure_is_audited(client, logged_in, monkeypatch)
         json={"credential": {"id": "test"}, "name": "Laptop"},
     )
     assert response.status_code == 401
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is False
     assert entry.detail == "invalid_passkey"
     event = SecurityEvent.query.filter_by(
@@ -151,7 +155,9 @@ def test_passkey_registration_failure_is_audited(client, logged_in, monkeypatch)
     assert event.details == "invalid_passkey"
 
 
-def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, monkeypatch):
+def test_passkey_login_creates_session_and_audit_entry(
+    client, make_user, db, monkeypatch
+):
     user = make_user()
     item = _credential(user, db)
     start = client.post("/api/passkey/login/options", json={"next": "/profile"})
@@ -170,7 +176,9 @@ def test_passkey_login_creates_session_and_audit_entry(client, make_user, db, mo
     assert response.status_code == 200
     assert response.get_json()["redirect"] == "/profile"
     assert client.get("/profile").status_code == 200
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is True
 
 
@@ -230,7 +238,9 @@ def test_expired_passkey_challenge_is_audited(client):
     assert response.status_code == 400
     assert response.get_json()["code"] == "expired_challenge"
 
-    event = SecurityEvent.query.filter_by(event_type="failed_passkey_login", details="expired_challenge").one()
+    event = SecurityEvent.query.filter_by(
+        event_type="failed_passkey_login", details="expired_challenge"
+    ).one()
     assert event.user_id is None
 
 
@@ -244,7 +254,9 @@ def test_missing_passkey_credential_is_audited(client):
     entry = LoginLog.query.filter_by(login_method=LoginMethod.PASSKEY).one()
     assert entry.success is False
     assert entry.detail == "missing_credential"
-    event = SecurityEvent.query.filter_by(event_type="failed_passkey_login", details="missing_credential").one()
+    event = SecurityEvent.query.filter_by(
+        event_type="failed_passkey_login", details="missing_credential"
+    ).one()
     assert event.user_id is None
 
 
@@ -266,7 +278,9 @@ def test_wrong_user_passkey_registration_is_audited(client, logged_in, make_user
     assert response.status_code == 403
     assert response.get_json()["code"] == "wrong_user"
 
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is False
     assert entry.detail == "wrong_user"
     event = SecurityEvent.query.filter_by(
@@ -277,7 +291,9 @@ def test_wrong_user_passkey_registration_is_audited(client, logged_in, make_user
     assert event.details == "wrong_user"
 
 
-def test_passkey_deletion_requires_password_and_ownership(client, logged_in, make_user, db):
+def test_passkey_deletion_requires_password_and_ownership(
+    client, logged_in, make_user, db
+):
     user = logged_in()
     own = _credential(user, db, b"own")
     other = make_user("bob")
@@ -298,7 +314,9 @@ def test_passkey_deletion_requires_password_and_ownership(client, logged_in, mak
     )
     assert deleted.status_code == 200
     assert db.session.get(PasskeyCredential, own.id) is None
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="passkey_deleted").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="passkey_deleted"
+    ).one()
     assert event.details == "passkey_deleted"
 
 
@@ -310,7 +328,9 @@ def test_passkey_deletion_wrong_password_is_audited(client, logged_in, db):
     assert response.status_code == 401
     assert response.get_json()["code"] == "wrong_password"
 
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is False
     assert entry.detail == "wrong_password"
     event = SecurityEvent.query.filter_by(
@@ -321,16 +341,22 @@ def test_passkey_deletion_wrong_password_is_audited(client, logged_in, db):
     assert event.details == "wrong_password"
 
 
-def test_passkey_deletion_of_other_users_credential_is_audited(client, logged_in, make_user, db):
+def test_passkey_deletion_of_other_users_credential_is_audited(
+    client, logged_in, make_user, db
+):
     user = logged_in()
     other = make_user("bob")
     item = _credential(other, db)
 
-    response = client.post(f"/api/passkey/{item.id}/delete", json={"password": "Str0ngPass!1"})
+    response = client.post(
+        f"/api/passkey/{item.id}/delete", json={"password": "Str0ngPass!1"}
+    )
     assert response.status_code == 404
     assert response.get_json()["code"] == "passkey_not_found"
 
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.PASSKEY).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.PASSKEY
+    ).one()
     assert entry.success is False
     assert entry.detail == "passkey_not_found"
     event = SecurityEvent.query.filter_by(

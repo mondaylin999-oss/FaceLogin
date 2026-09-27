@@ -81,7 +81,9 @@ def client_user_agent(req: Request | None = None) -> str | None:
     return agent[:255]
 
 
-def is_safe_redirect_target(target: str | None, allowed_hosts: Iterable[str] | None = None) -> bool:
+def is_safe_redirect_target(
+    target: str | None, allowed_hosts: Iterable[str] | None = None
+) -> bool:
     """True when *target* is a local URL we may redirect to after login.
 
     Guards against the open-redirect classic ``/login?next=https://evil.example``.
@@ -113,7 +115,9 @@ def register_security_headers(app: Flask) -> None:
 
         nonce = getattr(request, "csp_nonce", None)
         if nonce:
-            response.headers.setdefault("Content-Security-Policy", CSP_TEMPLATE.format(nonce=nonce))
+            response.headers.setdefault(
+                "Content-Security-Policy", CSP_TEMPLATE.format(nonce=nonce)
+            )
 
         # HSTS only makes sense once the site is actually served over HTTPS.
         if app.config.get("SESSION_COOKIE_SECURE"):

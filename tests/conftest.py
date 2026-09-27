@@ -27,18 +27,30 @@ from extensions import db as _db  # noqa: E402
 from models.user import User  # noqa: E402
 from services import face_index, face_service  # noqa: E402
 from services.liveness import challenge_store  # noqa: E402
-from verify.postgres_testing import isolated_postgres_schema, validate_postgres_test_url  # noqa: E402
+from verify.postgres_testing import (  # noqa: E402 - path setup must precede local imports
+    isolated_postgres_schema,
+    validate_postgres_test_url,
+)
 
 
 def pytest_addoption(parser):
-    parser.addoption("--postgres", action="store_true", help="Use TEST_POSTGRES_URL with per-test schema isolation")
-    parser.addoption("--browser-e2e", action="store_true", help="Run opt-in local Chromium browser tests")
+    parser.addoption(
+        "--postgres",
+        action="store_true",
+        help="Use TEST_POSTGRES_URL with per-test schema isolation",
+    )
+    parser.addoption(
+        "--browser-e2e",
+        action="store_true",
+        help="Run opt-in local Chromium browser tests",
+    )
 
 
 def pytest_configure(config):
     # Also protect tests that build their own testing app rather than using the
     # shared fixture. Only database_config may select the PostgreSQL test URL.
     from config import TestingConfig
+
     TestingConfig.SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     TestingConfig.SQLALCHEMY_ENGINE_OPTIONS = {}
     if config.getoption("--postgres"):
@@ -52,9 +64,15 @@ def pytest_collection_modifyitems(config, items):
     if not config.getoption("--browser-e2e"):
         for item in items:
             if "browser_e2e" in item.keywords:
-                item.add_marker(pytest.mark.skip(reason="Browser tests require --browser-e2e and Chromium"))
+                item.add_marker(
+                    pytest.mark.skip(
+                        reason="Browser tests require --browser-e2e and Chromium"
+                    )
+                )
     if not config.getoption("--postgres"):
-        skip = pytest.mark.skip(reason="PostgreSQL integration requires --postgres and TEST_POSTGRES_URL")
+        skip = pytest.mark.skip(
+            reason="PostgreSQL integration requires --postgres and TEST_POSTGRES_URL"
+        )
         for item in items:
             if "postgres" in item.keywords:
                 item.add_marker(skip)
@@ -65,7 +83,10 @@ def database_config(request):
     if not request.config.getoption("--postgres"):
         # Do not let a developer's TEST_DATABASE_URL redirect destructive
         # create/drop test fixtures to their normal database.
-        yield {"SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:", "SQLALCHEMY_ENGINE_OPTIONS": {}}
+        yield {
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "SQLALCHEMY_ENGINE_OPTIONS": {},
+        }
         return
     with isolated_postgres_schema(os.environ["TEST_POSTGRES_URL"]) as overrides:
         yield overrides
@@ -129,7 +150,9 @@ def make_frame(width: int = 640, height: int = 480) -> str:
     image = rng.integers(0, 255, size=(height, width, 3), dtype=np.uint8)
     ok, buffer = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), 95])
     assert ok, "cv2 could not encode the test frame"
-    return "data:image/jpeg;base64," + base64.b64encode(buffer.tobytes()).decode("ascii")
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.tobytes()).decode(
+        "ascii"
+    )
 
 
 class FakeDetector:
@@ -255,8 +278,8 @@ def detector(app):
     face_index.reset_index()
     service = face_service.get_face_service(app.config)
     fake = FakeDetector()
-    service.detect = fake            # type: ignore[method-assign]
-    service._analysis = object()     # pretend the model is loaded
+    service.detect = fake  # type: ignore[method-assign]
+    service._analysis = object()  # pretend the model is loaded
     return fake
 
 
@@ -264,7 +287,9 @@ def detector(app):
 def make_user(app):
     """Factory: ``make_user("alice")`` -> a committed User."""
 
-    def _make(username: str = "alice", password: str = "Str0ngPass!1", active: bool = True):
+    def _make(
+        username: str = "alice", password: str = "Str0ngPass!1", active: bool = True
+    ):
         user = User(username=username, is_active=active)
         user.set_password(password)
         _db.session.add(user)
@@ -281,7 +306,9 @@ def logged_in(client, make_user):
     def _login(username: str = "alice", password: str = "Str0ngPass!1"):
         user = make_user(username, password)
         response = client.post(
-            "/login", data={"username": username, "password": password}, follow_redirects=False
+            "/login",
+            data={"username": username, "password": password},
+            follow_redirects=False,
         )
         assert response.status_code == 302, "fixture login failed"
         return user
@@ -297,7 +324,9 @@ def enrol(client, detector, app):
         count = samples or int(app.config["MAX_FACE_SAMPLES"])
         assert client.post("/api/face/register/start").status_code == 200
         for i in range(count):
-            detector.push([FakeFace(nudge(embedding, 0.05, seed=100 + i), centered_bbox())])
+            detector.push(
+                [FakeFace(nudge(embedding, 0.05, seed=100 + i), centered_bbox())]
+            )
             response = client.post("/api/face/register", json={"image": make_frame()})
             assert response.status_code == 200, response.get_json()
         response = client.post("/api/face/register/complete")

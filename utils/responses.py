@@ -35,4 +35,6 @@ def fail(
     is deliberately coarse: it never distinguishes "this user does not exist"
     from "this password is wrong".
     """
-    return ApiError(message=message, code=code, status=status, payload=payload).as_response()
+    return ApiError(
+        message=message, code=code, status=status, payload=payload
+    ).as_response()

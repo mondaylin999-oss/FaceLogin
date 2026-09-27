@@ -61,6 +61,7 @@ def record_login(
         raise ValueError(f"Unknown login method {method!r}")
 
     from services.metrics import record_login_outcome
+
     record_login_outcome(method, success)
 
     entry = LoginLog(
@@ -73,9 +74,13 @@ def record_login(
         detail=(detail or None) and detail[:120],
     )
     try:
-        with transactional(
-            "recording a login event",
-        ) if commit else nullcontext():
+        with (
+            transactional(
+                "recording a login event",
+            )
+            if commit
+            else nullcontext()
+        ):
             db.session.add(entry)
     except SQLAlchemyError:
         return None
@@ -86,7 +91,10 @@ def record_login(
         getattr(user, "id", None),
         method,
         f" ({detail})" if detail else "",
-        extra={"event": "authentication.attempt", "audit_user_id": getattr(user, "id", None)},
+        extra={
+            "event": "authentication.attempt",
+            "audit_user_id": getattr(user, "id", None),
+        },
     )
     return entry
 
@@ -104,7 +112,8 @@ def history_page(user: User, page: int = 1, per_page: int = 20) -> Pagination:
 def recent_logins(user: User, limit: int = 5) -> list[LoginLog]:
     """The *limit* most recent successful logins for *user*."""
     return (
-        _history_query(user).filter(LoginLog.success.is_(True))
+        _history_query(user)
+        .filter(LoginLog.success.is_(True))
         .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
         .limit(max(1, int(limit)))
         .all()
@@ -118,7 +127,8 @@ def last_login_before_current(user: User) -> LoginLog | None:
     renders, so the second-most-recent row is the one the user means.
     """
     rows = (
-        _history_query(user).filter(LoginLog.success.is_(True))
+        _history_query(user)
+        .filter(LoginLog.success.is_(True))
         .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
         .limit(2)
         .all()
@@ -140,8 +150,10 @@ def login_statistics(user: User) -> LoginStatistics:
         "password": by_password,
         "passkey": by_passkey,
         "last_30_days": base.filter(LoginLog.login_time >= since).count(),
-        "failed_last_7_days": _history_query(user).filter(
+        "failed_last_7_days": _history_query(user)
+        .filter(
             LoginLog.success.is_(False),
             LoginLog.login_time >= datetime.now(timezone.utc) - timedelta(days=7),
-        ).count(),
+        )
+        .count(),
     }

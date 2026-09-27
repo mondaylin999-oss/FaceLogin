@@ -29,7 +29,11 @@ from extensions import limiter
 from models.login_log import LoginMethod
 from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
-from services.metrics import measure_face_processing, record_face_failure, record_face_engine_failure
+from services.metrics import (
+    measure_face_processing,
+    record_face_failure,
+    record_face_engine_failure,
+)
 from services.incident_service import face_login_enabled
 from services.security_event_service import record_security_event
 from services.liveness import challenge_store
@@ -50,8 +54,12 @@ def _face_login_limit() -> str:
 
 def _disabled_face_login():
     challenge_store.discard(session.pop(_CHALLENGE_KEY, None))
-    response, status = fail("Face sign-in is temporarily disabled. Use your password or passkey.",
-                code="face_login_disabled", status=503, fallback_url=url_for("auth.login"))
+    response, status = fail(
+        "Face sign-in is temporarily disabled. Use your password or passkey.",
+        code="face_login_disabled",
+        status=503,
+        fallback_url=url_for("auth.login"),
+    )
     response.headers["Cache-Control"] = "no-store"
     return response, status
 
@@ -110,7 +118,8 @@ def api_register_sample():
         logger.error("Face pipeline unavailable during enrolment: %s", exc)
         return fail(
             "Face recognition is unavailable right now. Please try again later.",
-            code="engine_unavailable", status=503,
+            code="engine_unavailable",
+            status=503,
         )
 
     message = (
@@ -185,9 +194,15 @@ def api_delete_face():
     data = _json_body()
     password = data.get("password") or request.form.get("password") or ""
     if not current_user.check_password(password):
-        login_service.record_login(current_user, LoginMethod.FACE, success=False, detail="invalid_credentials")
-        record_security_event(current_user, "failed_face_login", details="invalid_credentials")
-        return fail("Your password is incorrect.", code="invalid_credentials", status=403)
+        login_service.record_login(
+            current_user, LoginMethod.FACE, success=False, detail="invalid_credentials"
+        )
+        record_security_event(
+            current_user, "failed_face_login", details="invalid_credentials"
+        )
+        return fail(
+            "Your password is incorrect.", code="invalid_credentials", status=403
+        )
 
     removed = identity_service.delete_face_data(current_user)
     if removed == 0:
@@ -226,7 +241,9 @@ def face_login():
     """The camera sign-in page."""
     if not face_login_enabled(current_app.config):
         challenge_store.discard(session.pop(_CHALLENGE_KEY, None))
-        response = current_app.make_response((render_template("face_login_disabled.html"), 503))
+        response = current_app.make_response(
+            (render_template("face_login_disabled.html"), 503)
+        )
         response.headers["Cache-Control"] = "no-store"
         return response
     if current_user.is_authenticated:
@@ -254,15 +271,19 @@ def api_face_challenge():
         return ok(
             "Look at the camera.",
             liveness=False,
-            state={"complete": False, "step": 0, "total": 1,
-                   "action": "center",
-                   "instruction": "Look straight at the camera.",
-                   "hint": "Hold still while we check."},
+            state={
+                "complete": False,
+                "step": 0,
+                "total": 1,
+                "action": "center",
+                "instruction": "Look straight at the camera.",
+                "hint": "Hold still while we check.",
+            },
         )
 
     attempt = challenge_store.create_random(
         int(current_app.config["LIVENESS_CHALLENGE_COUNT"]),
-        int(current_app.config["LIVENESS_TIMEOUT_SECONDS"])
+        int(current_app.config["LIVENESS_TIMEOUT_SECONDS"]),
     )
     session[_CHALLENGE_KEY] = attempt.challenge_id
     return ok("", liveness=True, state=attempt.public_state())
@@ -296,7 +317,8 @@ def api_face_login():
         logger.error("Face pipeline unavailable during sign-in: %s", exc)
         return fail(
             "Face sign-in is unavailable right now. Please use your password.",
-            code="engine_unavailable", status=503,
+            code="engine_unavailable",
+            status=503,
         )
 
     # ---- Liveness disabled: one frame decides -------------------------
@@ -308,11 +330,14 @@ def api_face_login():
     if attempt is None:
         record_face_failure("liveness_failures", "challenge_expired")
         session.pop(_CHALLENGE_KEY, None)
-        login_service.record_login(None, LoginMethod.FACE, success=False, detail="challenge_expired")
+        login_service.record_login(
+            None, LoginMethod.FACE, success=False, detail="challenge_expired"
+        )
         record_security_event(None, "failed_face_login", details="challenge_expired")
         return fail(
             "That sign-in attempt timed out. Please start again.",
-            code="challenge_expired", status=409,
+            code="challenge_expired",
+            status=409,
         )
 
     attempt.attempts += 1
@@ -326,10 +351,13 @@ def api_face_login():
         record_security_event(None, "failed_face_login", details="liveness_exhausted")
         return fail(
             "The liveness check did not pass. Please use your password.",
-            code="liveness_failed", status=401,
+            code="liveness_failed",
+            status=401,
         )
 
-    passed, message = liveness.evaluate(attempt.current_key, sample.yaw, current_app.config)
+    passed, message = liveness.evaluate(
+        attempt.current_key, sample.yaw, current_app.config
+    )
     if not passed:
         record_face_failure("liveness_failures", "step_rejected")
         return ok(message, passed=False, state=attempt.public_state())
@@ -364,10 +392,14 @@ def _finish_face_login(probes: list, final_probe):
     if result.reason == "inactive_account":
         user = db.session.get(User, result.user_id)
         if user is not None:
-            login_service.record_login(user, LoginMethod.FACE, success=False, detail="inactive_account")
+            login_service.record_login(
+                user, LoginMethod.FACE, success=False, detail="inactive_account"
+            )
             record_security_event(user, "failed_face_login", details="inactive_account")
         else:
-            login_service.record_login(None, LoginMethod.FACE, success=False, detail="inactive_account")
+            login_service.record_login(
+                None, LoginMethod.FACE, success=False, detail="inactive_account"
+            )
             record_security_event(None, "failed_face_login", details="inactive_account")
         logger.info(
             "Face sign-in refused (%s, best distance=%s)",
@@ -383,7 +415,11 @@ def _finish_face_login(probes: list, final_probe):
         )
 
     if not result.matched or result.user_id is None:
-        detail = result.reason if result.reason in {"ambiguous", "no_enrolled_faces"} else "no_match"
+        detail = (
+            result.reason
+            if result.reason in {"ambiguous", "no_enrolled_faces"}
+            else "no_match"
+        )
         login_service.record_login(None, LoginMethod.FACE, success=False, detail=detail)
         record_security_event(None, "failed_face_login", details=detail)
         logger.info(
@@ -406,10 +442,14 @@ def _finish_face_login(probes: list, final_probe):
     confirmed, distance = identity_service.verify_against_user(user, final_probe)
     if not confirmed:
         record_face_failure("uncertain_matches", "final_confirmation")
-        login_service.record_login(user, LoginMethod.FACE, success=False, detail="final_frame")
+        login_service.record_login(
+            user, LoginMethod.FACE, success=False, detail="final_frame"
+        )
         record_security_event(user, "failed_face_login", details="final_frame")
         return fail(
-            "Face not recognized.", code="no_match", status=401,
+            "Face not recognized.",
+            code="no_match",
+            status=401,
             fallback_url=url_for("auth.password_fallback", reason="face"),
             retry_url=url_for("face.face_login"),
         )
@@ -421,7 +461,8 @@ def _finish_face_login(probes: list, final_probe):
     record_security_event(user, "login_success", details="face")
     logger.info(
         "Face sign-in succeeded for user_id=%s (distance=%.4f)",
-        user.id, distance if distance is not None else -1.0,
+        user.id,
+        distance if distance is not None else -1.0,
     )
 
     return ok(

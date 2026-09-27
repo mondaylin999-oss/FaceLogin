@@ -15,8 +15,13 @@ def test_json_formatter_has_safe_request_context(app):
         session["_user_id"] = "12345"
         ensure_request_log_context()
         record = logging.LogRecord(
-            "facelogin.test", logging.INFO, __file__, 1,
-            "Authentication succeeded: user_id=%s token=%s", (12345, "private-value"), None,
+            "facelogin.test",
+            logging.INFO,
+            __file__,
+            1,
+            "Authentication succeeded: user_id=%s token=%s",
+            (12345, "private-value"),
+            None,
         )
         record.event = "authentication.attempt"
         payload = json.loads(formatter.format(record))
@@ -41,7 +46,9 @@ def test_request_log_matches_response_id_and_uses_route_template(app):
             entries.append(json.loads(self.format(record)))
 
     handler = CollectingHandler()
-    handler.setFormatter(JsonLogFormatter(secret_key=app.secret_key, deployment="local"))
+    handler.setFormatter(
+        JsonLogFormatter(secret_key=app.secret_key, deployment="local")
+    )
     http_logger = logging.getLogger("facelogin.http")
     http_logger.addHandler(handler)
     try:
@@ -74,10 +81,18 @@ def test_exception_log_keeps_frame_metadata_without_exception_value():
         raise ValueError("password=private-value")
     except ValueError:
         record = logging.LogRecord(
-            "facelogin.test", logging.ERROR, __file__, 1,
-            "Request failed", (), sys.exc_info(),
+            "facelogin.test",
+            logging.ERROR,
+            __file__,
+            1,
+            "Request failed",
+            (),
+            sys.exc_info(),
         )
     payload = json.loads(formatter.format(record))
     assert payload["error_type"] == "ValueError"
-    assert payload["stack"][-1]["function"] == "test_exception_log_keeps_frame_metadata_without_exception_value"
+    assert (
+        payload["stack"][-1]["function"]
+        == "test_exception_log_keeps_frame_metadata_without_exception_value"
+    )
     assert "private-value" not in json.dumps(payload)

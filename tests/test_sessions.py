@@ -53,7 +53,9 @@ def test_password_login_creates_hashed_session_record(client, make_user):
     assert "token_hash" not in record.to_safe_dict()
 
 
-def test_authenticated_request_updates_activity_and_metadata(app, client, make_user, db):
+def test_authenticated_request_updates_activity_and_metadata(
+    app, client, make_user, db
+):
     make_user("alice")
     _login(client)
     record = SessionRecord.query.one()
@@ -98,7 +100,9 @@ def test_revoking_another_session_creates_security_event(app, client, make_user,
 
     response = client.post(f"/sessions/{other_record.id}/revoke", follow_redirects=True)
     assert response.status_code == 200
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="session_revoked").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="session_revoked"
+    ).one()
     assert event.details == "revoked_by_user"
 
 
@@ -322,7 +326,9 @@ def test_idle_timeout_revokes_session_and_requires_login(app, client, make_user,
     assert record.is_revoked is True
     assert record.revocation_reason == "idle_timeout"
     assert record.revoked_at is not None
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="session_revoked").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="session_revoked"
+    ).one()
     assert event.details == "idle_timeout"
     with client.session_transaction() as browser_session:
         assert SESSION_TOKEN_KEY not in browser_session

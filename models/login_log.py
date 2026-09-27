@@ -56,7 +56,9 @@ class LoginLog(db.Model):
         db.DateTime(timezone=True), nullable=False, default=_utcnow, index=True
     )
     login_method: Mapped[str] = db.Column(db.String(20), nullable=False)
-    success: Mapped[bool] = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
+    success: Mapped[bool] = db.Column(
+        db.Boolean, nullable=False, default=True, server_default=db.text("true")
+    )
     #: Supports IPv6 (45 chars) plus room for a port.
     ip_address: Mapped[str | None] = db.Column(db.String(64), nullable=True)
     user_agent: Mapped[str | None] = db.Column(db.String(255), nullable=True)
@@ -68,7 +70,8 @@ class LoginLog(db.Model):
     __table_args__ = (
         db.Index("ix_login_logs_user_time", "user_id", "login_time"),
         db.CheckConstraint(
-            "login_method IN ('face', 'password', 'passkey')", name="ck_login_logs_method"
+            "login_method IN ('face', 'password', 'passkey')",
+            name="ck_login_logs_method",
         ),
     )
 

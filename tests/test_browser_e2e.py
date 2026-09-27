@@ -16,7 +16,6 @@ from services import face_index, face_service
 from services.liveness import challenge_store
 from tests.conftest import FakeFace, make_embedding
 
-
 pytestmark = pytest.mark.browser_e2e
 PASSWORD = "Str0ngPass!1"
 
@@ -24,32 +23,56 @@ PASSWORD = "Str0ngPass!1"
 @pytest.fixture
 def browser_app(tmp_path, monkeypatch):
     database = tmp_path / "browser-e2e.sqlite"
-    application = create_app("testing", overrides={
-        "SQLALCHEMY_DATABASE_URI": "sqlite:///" + database.as_posix(),
-        "SQLALCHEMY_ENGINE_OPTIONS": {},
-        "WTF_CSRF_ENABLED": True, "SESSION_COOKIE_SECURE": False,
-        "RATELIMIT_ENABLED": False, "STORE_FACE_IMAGES": False,
-        "MAX_FACE_SAMPLES": 3, "MIN_FACE_SAMPLES": 2,
-        "LIVENESS_ENABLED": True, "LIVENESS_CHALLENGE_COUNT": 1,
-        "FACE_BLUR_MIN_VARIANCE": 0,
-        "FACE_DISTANCE_THRESHOLD": .5, "FACE_MATCH_MARGIN": .05,
-    })
+    application = create_app(
+        "testing",
+        overrides={
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///" + database.as_posix(),
+            "SQLALCHEMY_ENGINE_OPTIONS": {},
+            "WTF_CSRF_ENABLED": True,
+            "SESSION_COOKIE_SECURE": False,
+            "RATELIMIT_ENABLED": False,
+            "STORE_FACE_IMAGES": False,
+            "MAX_FACE_SAMPLES": 3,
+            "MIN_FACE_SAMPLES": 2,
+            "LIVENESS_ENABLED": True,
+            "LIVENESS_CHALLENGE_COUNT": 1,
+            "FACE_BLUR_MIN_VARIANCE": 0,
+            "FACE_DISTANCE_THRESHOLD": 0.5,
+            "FACE_MATCH_MARGIN": 0.05,
+        },
+    )
     face_index.reset_index()
     face_service.reset_face_service()
     challenge_store.clear()
     detector = SimpleNamespace(calls=0)
+
     def detect(image):
         detector.calls += 1
         height, width = image.shape[:2]
-        return [FakeFace(make_embedding(133), [width * .3, height * .2, width * .7, height * .8], pose_yaw=0.)]
-    monkeypatch.setattr(face_service.get_face_service(application.config), "detect", detect)
+        return [
+            FakeFace(
+                make_embedding(133),
+                [width * 0.3, height * 0.2, width * 0.7, height * 0.8],
+                pose_yaw=0.0,
+            )
+        ]
+
+    monkeypatch.setattr(
+        face_service.get_face_service(application.config), "detect", detect
+    )
     with application.app_context():
         db.create_all()
     server = make_server("127.0.0.1", 0, application)
-    thread = threading.Thread(target=server.serve_forever, name="browser-test-server", daemon=True)
+    thread = threading.Thread(
+        target=server.serve_forever, name="browser-test-server", daemon=True
+    )
     thread.start()
     try:
-        yield SimpleNamespace(app=application, url=f"http://127.0.0.1:{server.server_port}", detector=detector)
+        yield SimpleNamespace(
+            app=application,
+            url=f"http://127.0.0.1:{server.server_port}",
+            detector=detector,
+        )
     finally:
         server.shutdown()
         thread.join(timeout=5)
@@ -67,18 +90,37 @@ def browser_app(tmp_path, monkeypatch):
 def browser_page(browser_app):
     # Missing tooling/browser is an error when explicitly opted in, not a skip.
     from playwright.sync_api import sync_playwright
+
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, args=[
-            "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
-        ])
+        browser = playwright.chromium.launch(
+            headless=True,
+            args=[
+                "--use-fake-device-for-media-stream",
+                "--use-fake-ui-for-media-stream",
+            ],
+        )
         context = browser.new_context(base_url=browser_app.url, permissions=["camera"])
         context.set_default_timeout(15000)
         # Tests must not depend on CDNs or communicate with external services.
-        context.route("**/*", lambda route: route.continue_() if route.request.url.startswith(browser_app.url + "/") else route.abort())
+        context.route(
+            "**/*",
+            lambda route: (
+                route.continue_()
+                if route.request.url.startswith(browser_app.url + "/")
+                else route.abort()
+            ),
+        )
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.on("response", lambda response: errors.append(f"HTTP {response.status}: {response.url}") if response.status >= 500 else None)
+        page.on(
+            "response",
+            lambda response: (
+                errors.append(f"HTTP {response.status}: {response.url}")
+                if response.status >= 500
+                else None
+            ),
+        )
         try:
             yield page
             assert errors == [], "Unexpected browser/server errors: " + repr(errors)
@@ -97,12 +139,17 @@ def register(page):
 
 
 def logout(page):
-    page.get_by_role("navigation", name="Main").get_by_role("button", name="Sign out", exact=True).click()
+    page.get_by_role("navigation", name="Main").get_by_role(
+        "button", name="Sign out", exact=True
+    ).click()
     page.wait_for_url("**/login")
 
 
-def test_registration_password_camera_face_login_deletion_and_logout(browser_app, browser_page):
+def test_registration_password_camera_face_login_deletion_and_logout(
+    browser_app, browser_page
+):
     from playwright.sync_api import expect
+
     page = browser_page
     register(page)
     with browser_app.app.app_context():
@@ -119,7 +166,10 @@ def test_registration_password_camera_face_login_deletion_and_logout(browser_app
     expect(page.locator("#btn-capture")).to_be_visible()
     assert page.locator("#camera").evaluate("video => video.videoWidth > 0")
     for captured in range(1, 4):
-        with page.expect_response(lambda response: response.url.endswith("/api/face/register") and response.request.method == "POST") as response:
+        with page.expect_response(
+            lambda response: response.url.endswith("/api/face/register")
+            and response.request.method == "POST"
+        ) as response:
             page.locator("#btn-capture").click()
         assert response.value.status == 200
         assert response.value.json()["progress"]["captured"] == captured
@@ -163,12 +213,16 @@ def test_registration_password_camera_face_login_deletion_and_logout(browser_app
 
 def test_browser_enforces_csrf_and_rejects_wrong_password(browser_app, browser_page):
     from playwright.sync_api import expect
+
     page = browser_page
     register(page)
     logout(page)
     page.locator("#username").fill("browser-user")
     page.locator("#password").fill("WrongPass!1")
-    with page.expect_response(lambda response: response.url.endswith("/login") and response.request.method == "POST") as denied:
+    with page.expect_response(
+        lambda response: response.url.endswith("/login")
+        and response.request.method == "POST"
+    ) as denied:
         page.locator('form[action="/login"] button[type="submit"]').click()
     assert denied.value.status == 401
     expect(page.locator("#password")).to_have_value("")

@@ -101,7 +101,9 @@ class BaseConfig:
     SESSION_IDLE_TIMEOUT_MINUTES: int = _env_int("SESSION_IDLE_TIMEOUT_MINUTES", 15)
     PERMANENT_SESSION_LIFETIME_MINUTES: int = SESSION_ABSOLUTE_TIMEOUT_MINUTES
     #: Limit database writes while still keeping recent activity useful.
-    SESSION_ACTIVITY_UPDATE_SECONDS: int = _env_int("SESSION_ACTIVITY_UPDATE_SECONDS", 60)
+    SESSION_ACTIVITY_UPDATE_SECONDS: int = _env_int(
+        "SESSION_ACTIVITY_UPDATE_SECONDS", 60
+    )
 
     # -- CSRF (Flask-WTF) --------------------------------------------------
     WTF_CSRF_ENABLED: bool = True
@@ -112,11 +114,15 @@ class BaseConfig:
     #: "memory://" is fine for a single process.  Use redis://... if you run
     #: more than one worker, otherwise each worker counts separately.
     RATELIMIT_STORAGE_URI: str = os.environ.get("RATELIMIT_STORAGE_URI", "memory://")
-    RATELIMIT_LOGIN: str = os.environ.get("RATELIMIT_LOGIN", "10 per minute; 60 per hour")
+    RATELIMIT_LOGIN: str = os.environ.get(
+        "RATELIMIT_LOGIN", "10 per minute; 60 per hour"
+    )
     RATELIMIT_FACE_LOGIN: str = os.environ.get(
         "RATELIMIT_FACE_LOGIN", "20 per minute; 200 per hour"
     )
-    RATELIMIT_REGISTER: str = os.environ.get("RATELIMIT_REGISTER", "5 per minute; 30 per hour")
+    RATELIMIT_REGISTER: str = os.environ.get(
+        "RATELIMIT_REGISTER", "5 per minute; 30 per hour"
+    )
 
     # -- Account lockout / brute-force protection ---------------------------
     LOGIN_LOCKOUT_THRESHOLD: int = _env_int("LOGIN_LOCKOUT_THRESHOLD", 5)
@@ -150,7 +156,9 @@ class BaseConfig:
     #: the first one, so two different people cannot be enrolled as one user.
     FACE_ENROLL_CONSISTENCY_MAX: float = _env_float("FACE_ENROLL_CONSISTENCY_MAX", 0.75)
     #: Refuse to enrol a face that already belongs to a different account.
-    FACE_REJECT_DUPLICATE_IDENTITY: bool = _env_bool("FACE_REJECT_DUPLICATE_IDENTITY", True)
+    FACE_REJECT_DUPLICATE_IDENTITY: bool = _env_bool(
+        "FACE_REJECT_DUPLICATE_IDENTITY", True
+    )
     #: Detector input size (width, height).  640 is the InsightFace default.
     FACE_DET_SIZE: int = _env_int("FACE_DET_SIZE", 640)
     #: Minimum detector confidence for a detection to be used at all.

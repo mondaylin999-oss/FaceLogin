@@ -32,12 +32,19 @@ bp = Blueprint("dashboard", __name__)
 @bp.route("/diagnostics", methods=["GET"])
 @login_required
 def diagnostics():
-    from services.diagnostics_service import can_view_diagnostics, dependency_diagnostics
+    from services.diagnostics_service import (
+        can_view_diagnostics,
+        dependency_diagnostics,
+    )
+
     if not can_view_diagnostics(current_user, current_app.config):
         abort(403)
-    response = current_app.make_response(render_template(
-        "diagnostics.html", checks=dependency_diagnostics(current_app),
-    ))
+    response = current_app.make_response(
+        render_template(
+            "diagnostics.html",
+            checks=dependency_diagnostics(current_app),
+        )
+    )
     response.headers["Cache-Control"] = "no-store, max-age=0"
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     return response
@@ -81,7 +88,9 @@ def login_history():
         page = 1
 
     pagination = login_service.history_page(
-        current_user, page=page, per_page=int(current_app.config["LOGIN_HISTORY_PAGE_SIZE"])
+        current_user,
+        page=page,
+        per_page=int(current_app.config["LOGIN_HISTORY_PAGE_SIZE"]),
     )
     return render_template(
         "login_history.html",
@@ -117,7 +126,9 @@ def sessions():
         "sessions.html",
         sessions=session_service.active_sessions_for_user(current_user),
         idle_timeout_minutes=int(current_app.config["SESSION_IDLE_TIMEOUT_MINUTES"]),
-        absolute_timeout_minutes=int(current_app.config["SESSION_ABSOLUTE_TIMEOUT_MINUTES"]),
+        absolute_timeout_minutes=int(
+            current_app.config["SESSION_ABSOLUTE_TIMEOUT_MINUTES"]
+        ),
     )
 
 
@@ -141,7 +152,9 @@ def revoke_other_sessions():
     """Revoke every owned session except the current browser."""
     count = session_service.revoke_all_other_sessions(current_user)
     if count:
-        flash(f"Signed out {count} other session{'s' if count != 1 else ''}.", "success")
+        flash(
+            f"Signed out {count} other session{'s' if count != 1 else ''}.", "success"
+        )
     else:
         flash("There are no other active sessions.", "info")
     return redirect(url_for("dashboard.sessions"))

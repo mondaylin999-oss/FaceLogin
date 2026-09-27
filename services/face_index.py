@@ -36,7 +36,7 @@ import threading
 from dataclasses import dataclass
 from typing import Iterable, Protocol
 
-from services.domain_models import MatchResult
+from services.domain_models import MatchResult as MatchResult
 
 import numpy as np
 
@@ -74,10 +74,10 @@ class InMemoryEmbeddingIndex:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._matrix: np.ndarray | None = None       # (N, D) float32, rows unit-length
-        self._user_ids: np.ndarray | None = None     # (N,) int64
-        self._face_ids: np.ndarray | None = None     # (N,) int64
-        self._stamp: tuple[int, str] | None = None   # (row count, max updated_at)
+        self._matrix: np.ndarray | None = None  # (N, D) float32, rows unit-length
+        self._user_ids: np.ndarray | None = None  # (N,) int64
+        self._face_ids: np.ndarray | None = None  # (N,) int64
+        self._stamp: tuple[int, str] | None = None  # (row count, max updated_at)
 
     # -- Public API --------------------------------------------------------
     def search(self, probe: np.ndarray, top_k: int = 5) -> list[Candidate]:
@@ -96,11 +96,12 @@ class InMemoryEmbeddingIndex:
             logger.error(
                 "Embedding dimension mismatch: stored=%d probe=%d. "
                 "Users enrolled with the previous model must re-register.",
-                matrix.shape[1], vector.shape[0],
+                matrix.shape[1],
+                vector.shape[0],
             )
             return []
 
-        similarities = matrix @ vector           # (N,) because rows are unit-length
+        similarities = matrix @ vector  # (N,) because rows are unit-length
         distances = 1.0 - similarities
         k = int(min(max(top_k, 1), distances.shape[0]))
         # argpartition is O(N); a full sort of every sample would be wasteful.
@@ -201,12 +202,15 @@ class InMemoryEmbeddingIndex:
         if len(keep) != len(vectors):
             logger.warning(
                 "Ignoring %d embedding(s) whose dimension differs from the majority (%d).",
-                len(vectors) - len(keep), width,
+                len(vectors) - len(keep),
+                width,
             )
         self._matrix = np.vstack([vectors[i] for i in keep]).astype(np.float32)
         self._user_ids = np.asarray([users[i] for i in keep], dtype=np.int64)
         self._face_ids = np.asarray([faces[i] for i in keep], dtype=np.int64)
-        logger.info("Face index rebuilt: %d sample(s), %d dimension(s).", len(keep), width)
+        logger.info(
+            "Face index rebuilt: %d sample(s), %d dimension(s).", len(keep), width
+        )
 
 
 # ---------------------------------------------------------------------- #

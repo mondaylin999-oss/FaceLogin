@@ -211,7 +211,12 @@ def test_login_log_accepts_only_known_methods(db, make_user):
 
 def test_failed_attempts_may_have_no_user(db):
     db.session.add(
-        LoginLog(user_id=None, login_method=LoginMethod.FACE, success=False, detail="no_match")
+        LoginLog(
+            user_id=None,
+            login_method=LoginMethod.FACE,
+            success=False,
+            detail="no_match",
+        )
     )
     db.session.commit()
     assert LoginLog.query.count() == 1
@@ -219,11 +224,13 @@ def test_failed_attempts_may_have_no_user(db):
 
 def test_login_count_ignores_failures(db, make_user):
     user = make_user("judy")
-    db.session.add_all([
-        LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD, success=True),
-        LoginLog(user_id=user.id, login_method=LoginMethod.FACE, success=True),
-        LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD, success=False),
-    ])
+    db.session.add_all(
+        [
+            LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD, success=True),
+            LoginLog(user_id=user.id, login_method=LoginMethod.FACE, success=True),
+            LoginLog(user_id=user.id, login_method=LoginMethod.PASSWORD, success=False),
+        ]
+    )
     db.session.commit()
     assert user.login_count == 2
 

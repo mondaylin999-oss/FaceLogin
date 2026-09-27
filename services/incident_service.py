@@ -10,4 +10,6 @@ def incident_safe_mode(config):
 
 
 def face_login_enabled(config):
-    return not incident_safe_mode(config) and _enabled(config.get("FEATURE_FACE_LOGIN_ENABLED", True))
+    return not incident_safe_mode(config) and _enabled(
+        config.get("FEATURE_FACE_LOGIN_ENABLED", True)
+    )

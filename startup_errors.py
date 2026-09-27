@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 import json
 import sys
 
-
 REMEDIATION = {
     "configuration": "Review environment variables, secret configuration, numeric settings and listener port.",
     "database": "Check database availability, connection settings, permissions and required migrations.",
@@ -35,8 +34,17 @@ def classify_startup_failure(error, phase):
         current = current.__cause__ or current.__context__
     if any(isinstance(item, (ImportError, ModuleNotFoundError)) for item in chain):
         category = "dependency"
-    elif any(any(base.__name__ == "SQLAlchemyError" and base.__module__.startswith("sqlalchemy")
-                 for base in type(item).__mro__) for item in chain) and phase != "configuration":
+    elif (
+        any(
+            any(
+                base.__name__ == "SQLAlchemyError"
+                and base.__module__.startswith("sqlalchemy")
+                for base in type(item).__mro__
+            )
+            for item in chain
+        )
+        and phase != "configuration"
+    ):
         category = "database"
     elif phase != "configuration" and any(isinstance(item, OSError) for item in chain):
         category = "filesystem"
@@ -51,7 +59,9 @@ def report_startup_failure(failure, *, fatal=True):
     payload = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "level": "ERROR" if fatal else "WARNING",
-        "event": "application.startup_failed" if fatal else "application.startup_degraded",
+        "event": (
+            "application.startup_failed" if fatal else "application.startup_degraded"
+        ),
         "code": failure.code,
         "category": failure.category,
         "fatal": fatal,

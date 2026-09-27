@@ -97,8 +97,12 @@ def describe(name: str, values: list[float]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("How to use it")[0].strip())
-    parser.add_argument("folder", type=Path, help="folder containing one sub-folder per person")
+    parser = argparse.ArgumentParser(
+        description=__doc__.split("How to use it")[0].strip()
+    )
+    parser.add_argument(
+        "folder", type=Path, help="folder containing one sub-folder per person"
+    )
     args = parser.parse_args()
 
     if not args.folder.is_dir():
@@ -118,7 +122,9 @@ def main() -> int:
         people = load_embeddings(args.folder, service)
 
     if len(people) < 2:
-        print("\nNeed at least two people with usable photos to measure impostor distances.")
+        print(
+            "\nNeed at least two people with usable photos to measure impostor distances."
+        )
         return 1
 
     genuine: list[float] = []
@@ -130,7 +136,7 @@ def main() -> int:
 
     names = list(people)
     for i, first in enumerate(names):
-        for second in names[i + 1:]:
+        for second in names[i + 1 :]:
             for a in people[first]:
                 for b in people[second]:
                     impostor.append(service.cosine_distance(a, b))
@@ -170,13 +176,13 @@ def main() -> int:
         midpoint = (gap_low + gap_high) / 2
         print(f"  Genuine pairs stay below {gap_low:.3f} (95% of them).")
         print(f"  Impostor pairs stay above {gap_high:.3f} (95% of them).")
-        print(f"  There is a clean gap -- put the threshold in the middle of it:\n")
+        print("  There is a clean gap -- put the threshold in the middle of it:\n")
         print(f"      FACE_DISTANCE_THRESHOLD={midpoint:.2f}")
     else:
         print("  The two distributions OVERLAP, which means some photos of different")
         print("  people look closer than some photos of the same person.")
         print("  Improve the photos (better light, face the camera, no heavy shadows)")
-        print(f"  before trusting this. The least-bad value measured here is:\n")
+        print("  before trusting this. The least-bad value measured here is:\n")
         print(f"      FACE_DISTANCE_THRESHOLD={best_threshold:.2f}")
 
     print("\n  Put that line in .env and restart the app.")

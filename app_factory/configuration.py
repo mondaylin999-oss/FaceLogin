@@ -8,7 +8,11 @@ from flask import Flask
 
 def _parse_rate_limit(value: str) -> tuple[int, str]:
     """Return (count, unit) for a Flask-Limiter rate string such as '10 per minute'."""
-    match = re.fullmatch(r"\s*(\d+)\s+per\s+(second|minute|hour|day)\s*(?:;\s*\d+\s+per\s+(second|minute|hour|day))?\s*", (value or "").strip(), re.IGNORECASE)
+    match = re.fullmatch(
+        r"\s*(\d+)\s+per\s+(second|minute|hour|day)\s*(?:;\s*\d+\s+per\s+(second|minute|hour|day))?\s*",
+        (value or "").strip(),
+        re.IGNORECASE,
+    )
     if match is None:
         raise ValueError(f"Invalid rate limit: {value!r}")
     count = int(match.group(1))
@@ -23,7 +27,12 @@ def _parse_rate_limit(value: str) -> tuple[int, str]:
 def validate_secret_key(app: Flask) -> None:
     """Refuse to start with a missing or placeholder SECRET_KEY."""
     key = app.config.get("SECRET_KEY") or ""
-    placeholder = key.strip() in {"", "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET", "changeme", "secret"}
+    placeholder = key.strip() in {
+        "",
+        "CHANGE_THIS_TO_A_LONG_RANDOM_SECRET",
+        "changeme",
+        "secret",
+    }
 
     if app.config["TESTING"]:
         return
@@ -31,7 +40,7 @@ def validate_secret_key(app: Flask) -> None:
     if placeholder or len(key) < 16:
         message = (
             "SECRET_KEY is missing or is still the placeholder value.\n"
-            "  1. Generate one:  python -c \"import secrets; print(secrets.token_hex(32))\"\n"
+            '  1. Generate one:  python -c "import secrets; print(secrets.token_hex(32))"\n'
             "  2. Put it in .env as  SECRET_KEY=<the value you just generated>\n"
             "Sessions and CSRF tokens are signed with this key, so the app will "
             "not start without a real one."
@@ -55,12 +64,21 @@ def validate_app_config(app: Flask) -> None:
         issues.append("DATABASE_URL is not configured.")
     else:
         parsed = urlparse(database_uri)
-        if parsed.scheme not in {"postgresql", "postgresql+psycopg2", "postgresql+pg8000", "sqlite"}:
-            issues.append("DATABASE_URL must be a valid database URI (PostgreSQL or SQLite for tests).")
+        if parsed.scheme not in {
+            "postgresql",
+            "postgresql+psycopg2",
+            "postgresql+pg8000",
+            "sqlite",
+        }:
+            issues.append(
+                "DATABASE_URL must be a valid database URI (PostgreSQL or SQLite for tests)."
+            )
 
     if config.get("ENV_NAME") == "production":
         if not bool(config.get("SESSION_COOKIE_SECURE")):
-            issues.append("SESSION_COOKIE_SECURE must be True when ENV_NAME='production'.")
+            issues.append(
+                "SESSION_COOKIE_SECURE must be True when ENV_NAME='production'."
+            )
         if config.get("PREFERRED_URL_SCHEME", "http") not in {"http", "https"}:
             issues.append("PREFERRED_URL_SCHEME must be 'http' or 'https'.")
 
@@ -89,7 +107,9 @@ def validate_app_config(app: Flask) -> None:
     min_samples = int(config.get("MIN_FACE_SAMPLES", 1) or 0)
     max_samples = int(config.get("MAX_FACE_SAMPLES", 5) or 0)
     if min_samples < 1 or max_samples < min_samples:
-        issues.append("MIN_FACE_SAMPLES and MAX_FACE_SAMPLES must satisfy 1 <= MIN <= MAX.")
+        issues.append(
+            "MIN_FACE_SAMPLES and MAX_FACE_SAMPLES must satisfy 1 <= MIN <= MAX."
+        )
 
     for field in ("RATELIMIT_LOGIN", "RATELIMIT_FACE_LOGIN", "RATELIMIT_REGISTER"):
         try:
@@ -111,11 +131,15 @@ def validate_app_config(app: Flask) -> None:
             issues.append(f"{field} must be >= 0.")
         if field == "LOGIN_LOCKOUT_THRESHOLD" and value == 0:
             continue
-        if field in {"LOGIN_LOCKOUT_SECONDS", "LOGIN_LOCKOUT_MAX_SECONDS"} and value <= 0:
+        if (
+            field in {"LOGIN_LOCKOUT_SECONDS", "LOGIN_LOCKOUT_MAX_SECONDS"}
+            and value <= 0
+        ):
             issues.append(f"{field} must be > 0 when enabled.")
 
     model_root = str(config.get("INSIGHTFACE_ROOT") or "").strip()
     from services.incident_service import incident_safe_mode
+
     if model_root and not incident_safe_mode(config) and not os.path.isdir(model_root):
         issues.append(f"INSIGHTFACE_ROOT does not exist: {model_root}")
 

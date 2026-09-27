@@ -28,8 +28,6 @@ from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
 from services.health_service import is_application_ready
 from services.security_event_service import record_security_event
-from utils.responses import fail, ok
-from utils.security import is_safe_redirect_target
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +128,12 @@ def _handle_password_login(template: str) -> ResponseReturnValue:
             known, LoginMethod.PASSWORD, success=False, detail=result.code or "failed"
         )
         flash(result.message, "error")
-        return render_template(template, username=username, next=request.form.get("next", "")), 401
+        return (
+            render_template(
+                template, username=username, next=request.form.get("next", "")
+            ),
+            401,
+        )
 
     assert result.user is not None
     session_service.rotate_authenticated_session(result.user, "password_login")
@@ -173,6 +176,7 @@ def logout_get() -> ResponseReturnValue:
 def health() -> Response:
     """Public readiness, with no dependency names or diagnostic details."""
     from flask import jsonify
+
     ready = is_application_ready(current_app)
     response = jsonify({"status": "ready" if ready else "not_ready"})
     response.status_code = 200 if ready else 503
@@ -185,6 +189,7 @@ def health() -> Response:
 def liveness_probe() -> Response:
     """Process responsiveness only: no database, filesystem or model access."""
     from flask import jsonify
+
     response = jsonify({"status": "alive"})
     response.headers["Cache-Control"] = "no-store"
     return response

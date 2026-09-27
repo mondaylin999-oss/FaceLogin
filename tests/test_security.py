@@ -108,7 +108,9 @@ def test_rate_limited_api_answers_with_json(strict_app):
     token = _csrf_token(client)
     last = None
     for _ in range(6):
-        last = client.post("/api/face/login/challenge", json={}, headers={"X-CSRFToken": token})
+        last = client.post(
+            "/api/face/login/challenge", json={}, headers={"X-CSRFToken": token}
+        )
     assert last.status_code == 429
     body = last.get_json()
     assert body["success"] is False

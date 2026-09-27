@@ -80,3 +80,6 @@ deployment input, PostgreSQL, and browser gates with explicit scope and limitati
 
 [Static contracts](static-types.md) validate the expanded 11-module mypy boundary
 with positive and negative parse-only fixtures.
+
+[Quality gates](code-quality.md) verify pinned Black/Ruff reject bad layout and
+code errors without modifying inputs.

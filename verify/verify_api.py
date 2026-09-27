@@ -55,12 +55,20 @@ def request(path: str, data: dict | None = None, follow: bool = False):
     req = urllib.request.Request(url, data=body, method="POST" if data else "GET")
     req.add_header("User-Agent", "FaceLogin-verify/1.0")
 
-    opener = _opener if follow else urllib.request.build_opener(
-        urllib.request.HTTPCookieProcessor(_jar), _NoRedirect()
+    opener = (
+        _opener
+        if follow
+        else urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(_jar), _NoRedirect()
+        )
     )
     try:
         with opener.open(req, timeout=15) as response:
-            return response.status, response.read().decode("utf-8", "ignore"), response.url
+            return (
+                response.status,
+                response.read().decode("utf-8", "ignore"),
+                response.url,
+            )
     except urllib.error.HTTPError as error:
         return error.code, error.read().decode("utf-8", "ignore"), url
     except urllib.error.URLError as error:
@@ -104,20 +112,37 @@ def main() -> int:
 
     status, body, _ = request("/api/face/status")
     check(status == 401, "GET /api/face/status returns 401 JSON, not a redirect")
-    check('"success": false' in body.replace(" ", "").replace('"success":false', '"success": false')
-          or '"success":false' in body.replace(" ", ""),
-          "The 401 body is a JSON envelope")
+    check(
+        '"success": false'
+        in body.replace(" ", "").replace('"success":false', '"success": false')
+        or '"success":false' in body.replace(" ", ""),
+        "The 401 body is a JSON envelope",
+    )
 
     status, register_page, _ = request("/register")
     token = csrf_from(register_page)
 
-    status, _, _ = request("/register", {"username": username, "password": "short",
-                                         "confirm_password": "short", "csrf_token": token})
+    status, _, _ = request(
+        "/register",
+        {
+            "username": username,
+            "password": "short",
+            "confirm_password": "short",
+            "csrf_token": token,
+        },
+    )
     check(status == 400, "A weak password is rejected")
 
     token = csrf_from(request("/register")[1])
-    status, _, _ = request("/register", {"username": username, "password": password,
-                                         "confirm_password": password, "csrf_token": token})
+    status, _, _ = request(
+        "/register",
+        {
+            "username": username,
+            "password": password,
+            "confirm_password": password,
+            "csrf_token": token,
+        },
+    )
     check(status in (301, 302), f"Registered {username!r} and was redirected")
 
     status, html, _ = request("/dashboard")
@@ -131,8 +156,10 @@ def main() -> int:
     status, html, _ = request("/profile")
     check(status == 200, "GET /profile works")
 
-    check("face_encoding" not in html and "face_embedding" not in html,
-          "No embedding column name is leaked into the profile page")
+    check(
+        "face_encoding" not in html and "face_embedding" not in html,
+        "No embedding column name is leaked into the profile page",
+    )
 
     token = csrf_from(html)
     status, _, _ = request("/logout", {"csrf_token": token})
@@ -142,13 +169,15 @@ def main() -> int:
     check(status in (301, 302), "The dashboard is protected again after signing out")
 
     token = csrf_from(request("/login")[1])
-    status, _, _ = request("/login", {"username": username, "password": "Wr0ngPass!",
-                                      "csrf_token": token})
+    status, _, _ = request(
+        "/login", {"username": username, "password": "Wr0ngPass!", "csrf_token": token}
+    )
     check(status == 401, "A wrong password is refused")
 
     token = csrf_from(request("/login")[1])
-    status, _, _ = request("/login", {"username": username, "password": password,
-                                      "csrf_token": token})
+    status, _, _ = request(
+        "/login", {"username": username, "password": password, "csrf_token": token}
+    )
     check(status in (301, 302), "The correct password signs in")
 
     status, html, _ = request("/login-history")

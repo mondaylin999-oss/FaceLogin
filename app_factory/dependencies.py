@@ -88,7 +88,9 @@ class AppDependencies:
         if hasattr(value, "__dict__") and not isinstance(value, Mapping):
             value = vars(value)
         if not isinstance(value, Mapping):
-            raise TypeError("dependencies must be a mapping-like object or AppDependencies")
+            raise TypeError(
+                "dependencies must be a mapping-like object or AppDependencies"
+            )
 
         data = dict(value)
         return cls(
@@ -99,7 +101,9 @@ class AppDependencies:
             storage=data.get("storage"),
         )
 
-    def apply_to_config(self, config: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+    def apply_to_config(
+        self, config: MutableMapping[str, Any]
+    ) -> MutableMapping[str, Any]:
         config["APP_DEPENDENCIES"] = self
         if self.face_recognition is not None:
             config["FACE_RECOGNITION_SERVICE"] = self.face_recognition

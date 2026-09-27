@@ -26,20 +26,56 @@ PASSWORD_MAX_LENGTH = 128
 #: breached-password list, but it stops the most common lazy choices.
 COMMON_PASSWORDS = frozenset(
     {
-        "password", "password1", "password123", "12345678", "123456789",
-        "1234567890", "qwertyui", "qwerty123", "letmein1", "welcome1",
-        "iloveyou", "admin123", "administrator", "changeme", "passw0rd",
-        "abc12345", "11111111", "00000000", "football", "baseball",
-        "sunshine", "princess", "dragon123", "monkey12", "trustno1",
-        "facelogin", "faceloginapp",
+        "password",
+        "password1",
+        "password123",
+        "12345678",
+        "123456789",
+        "1234567890",
+        "qwertyui",
+        "qwerty123",
+        "letmein1",
+        "welcome1",
+        "iloveyou",
+        "admin123",
+        "administrator",
+        "changeme",
+        "passw0rd",
+        "abc12345",
+        "11111111",
+        "00000000",
+        "football",
+        "baseball",
+        "sunshine",
+        "princess",
+        "dragon123",
+        "monkey12",
+        "trustno1",
+        "facelogin",
+        "faceloginapp",
     }
 )
 
 #: Reserved so a user cannot register a name that collides with a URL or with
 #: an operational account.
 RESERVED_USERNAMES = frozenset(
-    {"admin", "root", "system", "api", "static", "login", "logout", "register",
-     "dashboard", "profile", "face", "me", "null", "none", "undefined"}
+    {
+        "admin",
+        "root",
+        "system",
+        "api",
+        "static",
+        "login",
+        "logout",
+        "register",
+        "dashboard",
+        "profile",
+        "face",
+        "me",
+        "null",
+        "none",
+        "undefined",
+    }
 )
 
 
@@ -73,7 +109,10 @@ def is_password_breached(password: str | None) -> bool:
     """
     if not password:
         return False
-    if os.environ.get("PYTEST_CURRENT_TEST") is not None or os.environ.get("FACELOGIN_DISABLE_BREACHED_PASSWORD_CHECK") == "1":
+    if (
+        os.environ.get("PYTEST_CURRENT_TEST") is not None
+        or os.environ.get("FACELOGIN_DISABLE_BREACHED_PASSWORD_CHECK") == "1"
+    ):
         return False
 
     digest = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
@@ -97,7 +136,9 @@ def is_password_breached(password: str | None) -> bool:
     return False
 
 
-def validate_password(password: str | None, username: str | None = None) -> Tuple[bool, str]:
+def validate_password(
+    password: str | None, username: str | None = None
+) -> Tuple[bool, str]:
     """Check a password against the policy.
 
     The policy now prefers length and breached-password checks over arbitrary
@@ -107,7 +148,10 @@ def validate_password(password: str | None, username: str | None = None) -> Tupl
     if not password:
         return False, "Password is required."
     if len(password) < PASSWORD_MIN_LENGTH:
-        return False, f"Password must be at least {PASSWORD_MIN_LENGTH} characters long."
+        return (
+            False,
+            f"Password must be at least {PASSWORD_MIN_LENGTH} characters long.",
+        )
     if len(password) > PASSWORD_MAX_LENGTH:
         return False, f"Password must be at most {PASSWORD_MAX_LENGTH} characters long."
     if password.strip() != password:
@@ -115,7 +159,10 @@ def validate_password(password: str | None, username: str | None = None) -> Tupl
     if password.lower() in COMMON_PASSWORDS:
         return False, "That password is too common. Please choose a stronger one."
     if is_password_breached(password):
-        return False, "This password has been breached in a known data leak. Please choose a different one."
+        return (
+            False,
+            "This password has been breached in a known data leak. Please choose a different one.",
+        )
     if username and password.lower() == username.strip().lower():
         return False, "Password must not be the same as your username."
 
@@ -125,7 +172,9 @@ def validate_password(password: str | None, username: str | None = None) -> Tupl
     return True, ""
 
 
-def validate_password_confirmation(password: str, confirmation: str | None) -> Tuple[bool, str]:
+def validate_password_confirmation(
+    password: str, confirmation: str | None
+) -> Tuple[bool, str]:
     """Check that the two password boxes match."""
     if not confirmation:
         return False, "Please confirm your password."

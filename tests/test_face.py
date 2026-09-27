@@ -63,10 +63,12 @@ def test_no_face_is_reported(app, detector):
 
 def test_multiple_faces_are_rejected(app, detector):
     embedding = make_embedding(1)
-    detector.set_default([
-        FakeFace(embedding, [10, 10, 210, 250]),
-        FakeFace(make_embedding(2), [300, 10, 500, 250]),
-    ])
+    detector.set_default(
+        [
+            FakeFace(embedding, [10, 10, 210, 250]),
+            FakeFace(make_embedding(2), [300, 10, 500, 250]),
+        ]
+    )
     with pytest.raises(FaceError) as excinfo:
         get_face_service(app.config).analyse_payload(make_frame())
     assert excinfo.value.code == "multiple_faces"
@@ -98,7 +100,9 @@ def test_weak_detection_is_rejected(app, detector):
 
 
 # --- 3. Enrolment through the HTTP API ---------------------------------
-def test_enrolment_stores_samples_and_activates_them(client, logged_in, detector, enrol, db):
+def test_enrolment_stores_samples_and_activates_them(
+    client, logged_in, detector, enrol, db
+):
     user = logged_in("alice", PASSWORD)
     enrol(make_embedding(10))
 
@@ -135,15 +139,20 @@ def test_a_different_person_mid_enrolment_is_rejected(client, logged_in, detecto
     client.post("/api/face/register/start")
 
     detector.push([FakeFace(make_embedding(10), centered_bbox())])
-    assert client.post("/api/face/register", json={"image": make_frame()}).status_code == 200
+    assert (
+        client.post("/api/face/register", json={"image": make_frame()}).status_code
+        == 200
+    )
 
-    detector.push([FakeFace(make_embedding(999), centered_bbox())])   # somebody else
+    detector.push([FakeFace(make_embedding(999), centered_bbox())])  # somebody else
     response = client.post("/api/face/register", json={"image": make_frame()})
     assert response.status_code == 400
     assert response.get_json()["code"] == "inconsistent_face"
 
 
-def test_a_face_already_owned_by_another_account_is_rejected(client, detector, enrol, make_user):
+def test_a_face_already_owned_by_another_account_is_rejected(
+    client, detector, enrol, make_user
+):
     alice_face = make_embedding(10)
     make_user("alice", PASSWORD)
     make_user("bob", PASSWORD)
@@ -165,21 +174,27 @@ def test_reregistration_keeps_the_old_profile_until_the_new_one_is_saved(
 ):
     user = logged_in("alice", PASSWORD)
     enrol(make_embedding(10))
-    first_ids = {row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)}
+    first_ids = {
+        row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)
+    }
 
     assert client.post("/api/face/reregister").status_code == 200
     detector.push([FakeFace(make_embedding(20), centered_bbox())])
     client.post("/api/face/register", json={"image": make_frame()})
 
     # Old profile still active while the new one is only staged.
-    still_active = {row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)}
+    still_active = {
+        row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)
+    }
     assert still_active == first_ids
 
     detector.push([FakeFace(nudge(make_embedding(20), 0.05), centered_bbox())])
     client.post("/api/face/register", json={"image": make_frame()})
     assert client.post("/api/face/register/complete").status_code == 200
 
-    new_active = {row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)}
+    new_active = {
+        row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)
+    }
     assert new_active.isdisjoint(first_ids)
     assert FaceData.query.filter(FaceData.id.in_(first_ids)).count() == 0
 
@@ -191,7 +206,9 @@ def test_enrolment_requires_authentication(client):
 
 
 # --- 4. Identification --------------------------------------------------
-def test_identify_finds_the_right_user_among_several(client, detector, enrol, make_user, app):
+def test_identify_finds_the_right_user_among_several(
+    client, detector, enrol, make_user, app
+):
     faces = {}
     for index, name in enumerate(("alice", "bob", "carol")):
         make_user(name, PASSWORD)
@@ -204,6 +221,7 @@ def test_identify_finds_the_right_user_among_several(client, detector, enrol, ma
         result = identity_service.identify([nudge(embedding, 0.10, seed=5)])
         assert result.matched is True
         from models.user import User
+
         assert User.query.get(result.user_id).username == name
 
 
@@ -267,7 +285,9 @@ def test_a_disabled_account_cannot_be_matched(client, logged_in, detector, enrol
 
 
 # --- 5. Face sign-in over HTTP -----------------------------------------
-def test_face_login_signs_the_user_in_and_logs_it(client, make_user, detector, enrol, db):
+def test_face_login_signs_the_user_in_and_logs_it(
+    client, make_user, detector, enrol, db
+):
     make_user("alice", PASSWORD)
     client.post("/login", data={"username": "alice", "password": PASSWORD})
     embedding = make_embedding(10)
@@ -288,7 +308,9 @@ def test_face_login_signs_the_user_in_and_logs_it(client, make_user, detector, e
     assert entry.user_id is not None
 
 
-def test_unknown_face_is_refused_and_offers_the_password(client, make_user, detector, enrol):
+def test_unknown_face_is_refused_and_offers_the_password(
+    client, make_user, detector, enrol
+):
     make_user("alice", PASSWORD)
     client.post("/login", data={"username": "alice", "password": PASSWORD})
     enrol(make_embedding(10))
@@ -323,7 +345,9 @@ def test_inactive_face_account_is_audited(client, make_user, detector, enrol, db
     response = client.post("/api/face/login", json={"image": make_frame()})
 
     assert response.status_code == 401
-    event = SecurityEvent.query.filter_by(user_id=user.id, event_type="failed_face_login").one()
+    event = SecurityEvent.query.filter_by(
+        user_id=user.id, event_type="failed_face_login"
+    ).one()
     assert event.details == "inactive_account"
 
 
@@ -337,7 +361,9 @@ def test_a_failed_face_login_never_creates_an_account(client, detector):
     assert User.query.count() == before
 
 
-def test_face_login_never_accepts_a_username_from_the_request(client, make_user, detector, enrol):
+def test_face_login_never_accepts_a_username_from_the_request(
+    client, make_user, detector, enrol
+):
     """Requirement 17: the face decides who you are, not the request body."""
     make_user("alice", PASSWORD)
     make_user("bob", PASSWORD)
@@ -353,11 +379,13 @@ def test_face_login_never_accepts_a_username_from_the_request(client, make_user,
     )
     body = response.get_json()
     assert body["success"] is True
-    assert body["username"] == "alice"   # the injected username was ignored
+    assert body["username"] == "alice"  # the injected username was ignored
 
 
 # --- 6. Liveness --------------------------------------------------------
-def test_liveness_requires_every_challenge(liveness_app, client, make_user, detector, enrol):
+def test_liveness_requires_every_challenge(
+    liveness_app, client, make_user, detector, enrol
+):
     make_user("alice", PASSWORD)
     client.post("/login", data={"username": "alice", "password": PASSWORD})
     embedding = make_embedding(10)
@@ -374,10 +402,16 @@ def test_liveness_requires_every_challenge(liveness_app, client, make_user, dete
     for _ in range(total):
         action = state["action"]
         ratio = {"left": 0.9, "right": -0.9, "center": 0.0}[action]
-        detector.push([
-            FakeFace(nudge(embedding, 0.08, seed=6), centered_bbox(),
-                     yaw_ratio=ratio, pose_yaw=40.0 if action != "center" else 2.0)
-        ])
+        detector.push(
+            [
+                FakeFace(
+                    nudge(embedding, 0.08, seed=6),
+                    centered_bbox(),
+                    yaw_ratio=ratio,
+                    pose_yaw=40.0 if action != "center" else 2.0,
+                )
+            ]
+        )
         body = client.post("/api/face/login", json={"image": make_frame()}).get_json()
         frames_needed.append(body)
         if body.get("redirect"):
@@ -388,7 +422,9 @@ def test_liveness_requires_every_challenge(liveness_app, client, make_user, dete
     assert frames_needed[-1]["redirect"].endswith("/dashboard")
 
 
-def test_a_still_face_never_passes_the_turn_challenge(liveness_app, client, make_user, detector, enrol):
+def test_a_still_face_never_passes_the_turn_challenge(
+    liveness_app, client, make_user, detector, enrol
+):
     """A printed photo held still cannot satisfy a head-turn prompt."""
     make_user("alice", PASSWORD)
     client.post("/login", data={"username": "alice", "password": PASSWORD})
@@ -401,7 +437,9 @@ def test_a_still_face_never_passes_the_turn_challenge(liveness_app, client, make
         pytest.skip("this sequence starts on 'center'")
 
     for _ in range(4):
-        detector.push([FakeFace(embedding, centered_bbox(), yaw_ratio=0.0, pose_yaw=0.0)])
+        detector.push(
+            [FakeFace(embedding, centered_bbox(), yaw_ratio=0.0, pose_yaw=0.0)]
+        )
         body = client.post("/api/face/login", json={"image": make_frame()}).get_json()
         assert body.get("passed") is not True
         assert not body.get("redirect")
@@ -419,11 +457,15 @@ def test_a_stale_challenge_is_refused_and_audited(liveness_app, client, detector
     assert response.status_code == 409
     assert response.get_json()["code"] == "challenge_expired"
 
-    event = SecurityEvent.query.filter_by(event_type="failed_face_login", details="challenge_expired").one()
+    event = SecurityEvent.query.filter_by(
+        event_type="failed_face_login", details="challenge_expired"
+    ).one()
     assert event.user_id is None
 
 
-def test_liveness_exhaustion_is_audited(liveness_app, client, make_user, detector, enrol, app):
+def test_liveness_exhaustion_is_audited(
+    liveness_app, client, make_user, detector, enrol, app
+):
     app.config["LIVENESS_MAX_ATTEMPTS"] = 1
     make_user("alice", PASSWORD)
     client.post("/login", data={"username": "alice", "password": PASSWORD})
@@ -435,14 +477,18 @@ def test_liveness_exhaustion_is_audited(liveness_app, client, make_user, detecto
     assert start["liveness"] is True
 
     for _ in range(3):
-        detector.push([FakeFace(embedding, centered_bbox(), yaw_ratio=0.0, pose_yaw=0.0)])
+        detector.push(
+            [FakeFace(embedding, centered_bbox(), yaw_ratio=0.0, pose_yaw=0.0)]
+        )
         response = client.post("/api/face/login", json={"image": make_frame()})
         if response.get_json().get("code") == "liveness_failed":
             break
 
     body = response.get_json()
     assert body["code"] == "liveness_failed"
-    event = SecurityEvent.query.filter_by(event_type="failed_face_login", details="liveness_exhausted").one()
+    event = SecurityEvent.query.filter_by(
+        event_type="failed_face_login", details="liveness_exhausted"
+    ).one()
     assert event.user_id is None
 
 
@@ -479,7 +525,9 @@ def test_face_deletion_wrong_password_is_audited(client, logged_in, detector, en
     assert response.status_code == 403
     assert response.get_json()["code"] == "invalid_credentials"
 
-    entry = LoginLog.query.filter_by(user_id=user.id, login_method=LoginMethod.FACE).one()
+    entry = LoginLog.query.filter_by(
+        user_id=user.id, login_method=LoginMethod.FACE
+    ).one()
     assert entry.success is False
     assert entry.detail == "invalid_credentials"
     event = SecurityEvent.query.filter_by(
@@ -498,7 +546,9 @@ def test_face_enrollment_creates_a_security_event(client, logged_in, detector, e
     assert event.details == "face_enrollment"
 
 
-def test_password_sign_in_still_works_after_face_deletion(client, logged_in, detector, enrol):
+def test_password_sign_in_still_works_after_face_deletion(
+    client, logged_in, detector, enrol
+):
     logged_in("alice", PASSWORD)
     enrol(make_embedding(10))
     client.post("/api/face/delete", json={"password": PASSWORD})
@@ -529,11 +579,19 @@ def test_face_status_returns_metadata_only(client, logged_in, detector, enrol):
     assert body["count"] == 3
     for sample in body["samples"]:
         assert set(sample) == {
-            "id", "created_at", "updated_at", "model", "dimensions", "quality", "is_active"
+            "id",
+            "created_at",
+            "updated_at",
+            "model",
+            "dimensions",
+            "quality",
+            "is_active",
         }
 
 
-def test_deleting_a_user_deletes_their_biometric_data(client, logged_in, detector, enrol, db):
+def test_deleting_a_user_deletes_their_biometric_data(
+    client, logged_in, detector, enrol, db
+):
     user = logged_in("alice", PASSWORD)
     enrol(make_embedding(10))
     assert FaceData.query.count() == 3
@@ -544,7 +602,9 @@ def test_deleting_a_user_deletes_their_biometric_data(client, logged_in, detecto
 
 
 # --- 8. The search index ------------------------------------------------
-def test_index_picks_up_new_enrolments_without_a_restart(client, logged_in, detector, enrol):
+def test_index_picks_up_new_enrolments_without_a_restart(
+    client, logged_in, detector, enrol
+):
     from services.face_index import get_index
 
     logged_in("alice", PASSWORD)
@@ -568,7 +628,7 @@ def test_index_survives_a_corrupt_row(client, logged_in, detector, enrol, db):
     db.session.commit()
 
     get_index().invalidate()
-    assert get_index().warm() == 2           # the good rows still load
+    assert get_index().warm() == 2  # the good rows still load
     assert identity_service.identify([embedding]).matched is True
 
 
@@ -587,7 +647,9 @@ def test_yaw_works_without_a_pose_estimate(app, detector):
         detector.push([FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=ratio)])
         sample = service.analyse_payload(make_frame())
         assert abs(sample.yaw) > 16.0, "a clear head turn must exceed the threshold"
-        assert (sample.yaw > 0) is expect_positive, "the sign must come from the keypoints"
+        assert (
+            sample.yaw > 0
+        ) is expect_positive, "the sign must come from the keypoints"
 
     detector.push([FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.0)])
     assert abs(service.analyse_payload(make_frame()).yaw) < 10.0
@@ -596,9 +658,9 @@ def test_yaw_works_without_a_pose_estimate(app, detector):
 def test_pose_magnitude_is_used_when_available(app, detector):
     """buffalo_l provides 3D landmarks, so the pose estimate supplies degrees."""
     service = get_face_service(app.config)
-    detector.push([
-        FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.5, pose_yaw=42.0)
-    ])
+    detector.push(
+        [FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.5, pose_yaw=42.0)]
+    )
     sample = service.analyse_payload(make_frame())
     assert sample.yaw == pytest.approx(42.0, abs=0.1)
 
@@ -607,7 +669,7 @@ def test_a_malformed_pose_falls_back_to_keypoints(app, detector):
     """A pose array of the wrong shape must not break sign-in."""
     service = get_face_service(app.config)
     face = FakeFace(make_embedding(1), centered_bbox(), yaw_ratio=0.9)
-    face.pose = np.array([1.0], dtype=np.float32)   # too short to be [p, y, r]
+    face.pose = np.array([1.0], dtype=np.float32)  # too short to be [p, y, r]
     detector.push([face])
     sample = service.analyse_payload(make_frame())
     assert sample.yaw > 16.0
@@ -634,7 +696,7 @@ def test_the_shipped_model_root_is_resolved(app, tmp_path):
 
     app.config["INSIGHTFACE_ROOT"] = ""
     app.config["BASE_DIR"] = tmp_path
-    assert service._resolve_model_root() == ""          # no models/ dir yet
+    assert service._resolve_model_root() == ""  # no models/ dir yet
 
     (tmp_path / "insightface_model" / "models").mkdir(parents=True)
     assert service._resolve_model_root() == str(tmp_path / "insightface_model")

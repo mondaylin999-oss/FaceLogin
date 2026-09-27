@@ -25,7 +25,9 @@ class SecurityEvent(db.Model):
     )
     event_type = db.Column(db.String(50), nullable=False, index=True)
     details = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow, index=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=_utcnow, index=True
+    )
     ip_address = db.Column(db.String(64), nullable=True)
     user_agent = db.Column(db.String(255), nullable=True)
 

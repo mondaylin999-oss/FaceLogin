@@ -14,9 +14,12 @@ from extensions import db
 logger = logging.getLogger("facelogin.db")
 
 
-def log_database_error(operation: str | None = None, *, logger_obj: logging.Logger | None = None) -> None:
+def log_database_error(
+    operation: str | None = None, *, logger_obj: logging.Logger | None = None
+) -> None:
     """Log SQLAlchemy failures without exposing raw database payloads."""
     from services.metrics import record_database_failure
+
     record_database_failure(sys.exc_info()[1])
     target = logger_obj or logger
     if operation:
@@ -26,7 +29,9 @@ def log_database_error(operation: str | None = None, *, logger_obj: logging.Logg
 
 
 @contextmanager
-def transactional(operation: str | None = None, *, logger_obj: logging.Logger | None = None) -> Iterator[None]:
+def transactional(
+    operation: str | None = None, *, logger_obj: logging.Logger | None = None
+) -> Iterator[None]:
     """Commit on success and roll back on any failure.
 
     The caller can catch the raised SQLAlchemy exception to convert it into

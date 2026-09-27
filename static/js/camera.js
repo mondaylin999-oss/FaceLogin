@@ -17,31 +17,49 @@
 (function () {
     "use strict";
 
+    function browserAdvice(agent) {
+        if (/iPhone|iPad|iPod/i.test(agent)) {
+            return "On iPhone or iPad, check this website's camera permission and your browser app's device permissions. Menu names vary by browser and OS version.";
+        }
+        if (/Edg\//.test(agent)) { return "In Edge, open Settings and search for site permissions, then review Camera for this site."; }
+        if (/Firefox\//.test(agent)) { return "In Firefox, use the address-bar permissions panel or Settings > Privacy & Security > Permissions > Camera to review this site."; }
+        if (/Chrome\//.test(agent)) { return "In Chrome, open Settings > Privacy and security > Site settings > Camera and review this site."; }
+        if (/Safari\//.test(agent)) { return "In Safari on Mac, open Safari > Settings > Websites > Camera and review this site."; }
+        return "Open your browser's site-permission settings and review Camera for this site. Check device privacy settings too.";
+    }
+
+    var messages = {
+        off: "Camera is off. It is optional; use your password or a registered passkey instead.",
+        requesting: "Waiting for camera permission. Choose Allow only if you want to use camera sign-in. If no prompt appears, check site permissions.",
+        ready: "Camera preview is ready. You can stop it or leave this page at any time.",
+        permission_denied: "Camera permission was blocked. Allow camera access for this site if you want to retry. Browser, device or organization policy may be responsible.",
+        unavailable: "No usable camera was found. Connect or enable a camera, check its privacy shutter and device settings, then try again.",
+        busy: "The camera could not be opened. It may be busy or blocked by device settings. Close other camera apps or video calls, check device privacy settings, then try again.",
+        insecure: "The camera needs a secure connection. Open this site over HTTPS. For local development, use a browser-trusted localhost address. Do not bypass browser security warnings.",
+        unsupported: "Camera access is unavailable in this browser or embedded page. Open the site directly in a supported browser, or use another sign-in method.",
+        policy: "Browser or organization policy blocked camera access. Open the site directly, review device permissions, or ask your administrator if access is managed.",
+        mode: "This camera does not support the requested video mode. Try a different camera or device, or use another sign-in method.",
+        timeout: "The camera preview did not start in time. Close other camera apps and try again.",
+        cancelled: "The camera request was stopped. Start again only when you are ready.",
+        unknown: "The camera could not be started. Check device settings, then try again or use another sign-in method."
+    };
+    function errorCode(error) {
+        if (error && Object.prototype.hasOwnProperty.call(messages, error.cameraCode)) { return error.cameraCode; }
+        return ({NotAllowedError:"permission_denied", PermissionDeniedError:"permission_denied",
+            NotFoundError:"unavailable", DevicesNotFoundError:"unavailable",
+            NotReadableError:"busy", TrackStartError:"busy", SecurityError:"policy",
+            OverconstrainedError:"mode", AbortError:"cancelled"})[error && error.name] || "unknown";
+    }
+    function cameraError(code) {
+        var error = new Error(describeError({cameraCode:code}));
+        error.cameraCode = code;
+        return error;
+    }
+
     /** Human wording for every getUserMedia failure the browser can raise. */
     function describeError(error) {
-        var name = error && error.name ? error.name : "";
-        switch (name) {
-            case "NotAllowedError":
-            case "PermissionDeniedError":
-                return "Camera permission was blocked. Allow camera access for this site " +
-                       "in your browser settings, then try again. If camera access is not available, " +
-                       "use your password or a registered passkey; camera access is optional.";
-            case "NotFoundError":
-            case "DevicesNotFoundError":
-                return "No camera was found on this device. You can sign in with your password instead.";
-            case "NotReadableError":
-            case "TrackStartError":
-                return "The camera is already in use by another application. " +
-                       "Close it (video call, camera app) and try again.";
-            case "OverconstrainedError":
-                return "This camera does not support the requested video mode.";
-            case "SecurityError":
-                return "The browser blocked camera access. The page must be served over HTTPS.";
-            case "AbortError":
-                return "The camera stopped unexpectedly. Please try again.";
-            default:
-                return "The camera could not be started. You can sign in with your password instead.";
-        }
+        return messages[errorCode(error)] + " " + browserAdvice(navigator.userAgent) +
+            " You can use your password or a registered passkey; camera access is optional.";
     }
 
     /**
@@ -54,17 +72,27 @@
         this.stream = null;
         this.canvas = document.createElement("canvas");
         this._boundStop = this.stop.bind(this);
+        this._generation = 0;
+        this.state = "off";
+        this.showState(!this.isSecureContext() ? "insecure" : !this.isSupported() ? "unsupported" : "off");
     }
 
-    CameraController.prototype.isSupported = function () {
-        return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    CameraController.prototype.showState = function (state) {
+        this.state = state;
+        var help = document.getElementById("camera-help");
+        if (!help) { return; }
+        help.setAttribute("data-camera-state", state);
+        help.querySelector("[data-camera-message]").textContent = messages[state];
+        help.querySelector("[data-camera-browser]").textContent = browserAdvice(navigator.userAgent);
     };
 
-    /** True on https://, http://localhost and http://127.0.0.1. */
+    CameraController.prototype.isSupported = function () {
+        return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === "function");
+    };
+
+    /** Trust the browser's secure-context decision, including ancestor policy. */
     CameraController.prototype.isSecureContext = function () {
-        if (window.isSecureContext) { return true; }
-        var host = window.location.hostname;
-        return host === "localhost" || host === "127.0.0.1" || host === "::1";
+        return window.isSecureContext === true;
     };
 
     /**
@@ -75,18 +103,18 @@
         var self = this;
 
         if (!this.isSecureContext()) {
-            return Promise.reject(new Error(
-                "The camera needs a secure connection. Use http://localhost:5000 during " +
-                "development, or serve the site over HTTPS."
-            ));
+            this.showState("insecure");
+            return Promise.reject(cameraError("insecure"));
         }
         if (!this.isSupported()) {
-            return Promise.reject(new Error(
-                "This browser does not support camera access. Try a recent Chrome, Edge, " +
-                "Firefox or Safari, or sign in with your password."
-            ));
+            this.showState("unsupported");
+            return Promise.reject(cameraError("unsupported"));
         }
         if (this.stream) { return Promise.resolve(); }
+        var generation = ++this._generation;
+        this.showState("requesting");
+        window.addEventListener("pagehide", self._boundStop);
+        window.addEventListener("beforeunload", self._boundStop);
 
         var constraints = {
             audio: false,
@@ -97,16 +125,16 @@
             }
         };
 
-        return navigator.mediaDevices.getUserMedia(constraints)
+        return Promise.resolve().then(function () { return navigator.mediaDevices.getUserMedia(constraints); })
             .then(function (stream) {
+                if (generation !== self._generation) {
+                    stream.getTracks().forEach(function (track) { track.stop(); });
+                    throw cameraError("cancelled");
+                }
                 self.stream = stream;
                 self.video.srcObject = stream;
                 self.video.setAttribute("playsinline", "");
                 self.video.muted = true;
-
-                // Release the camera if the user navigates away or hides the tab.
-                window.addEventListener("pagehide", self._boundStop);
-                window.addEventListener("beforeunload", self._boundStop);
 
                 return self.video.play().catch(function () {
                     /* Autoplay can be refused until the user interacts; the
@@ -116,11 +144,16 @@
             .then(function () {
                 return self._waitForFrame();
             })
+            .then(function () {
+                if (generation !== self._generation) { throw cameraError("cancelled"); }
+                self.showState("ready");
+            })
             .catch(function (error) {
+                if (generation !== self._generation) { throw cameraError("cancelled"); }
+                var code = errorCode(error);
                 self.stop();
-                throw new Error(error && error.message && error.name === undefined
-                    ? error.message
-                    : describeError(error));
+                self.showState(code);
+                throw cameraError(code);
             });
     };
 
@@ -131,7 +164,7 @@
         return new Promise(function (resolve, reject) {
             var timer = window.setTimeout(function () {
                 cleanup();
-                reject(new Error("The camera did not start in time. Please try again."));
+                reject(cameraError("timeout"));
             }, 10000);
             function cleanup() {
                 window.clearTimeout(timer);
@@ -148,6 +181,8 @@
 
     /** Stop every track and clear the preview. Safe to call repeatedly. */
     CameraController.prototype.stop = function () {
+        this._generation++;
+        if (this.state === "ready" || this.state === "requesting") { this.showState("off"); }
         if (this.stream) {
             this.stream.getTracks().forEach(function (track) {
                 try { track.stop(); } catch (e) { /* already stopped */ }
@@ -187,4 +222,5 @@
 
     window.CameraController = CameraController;
     window.describeCameraError = describeError;
+    window.cameraBrowserAdvice = browserAdvice;
 }());

@@ -123,7 +123,8 @@
     position: absolute;
     left: 0; right: 0; bottom: 0;
     padding: var(--s4);
-    background: linear-gradient(to top, rgba(11, 13, 18, .92), transparent);
+    /* Camera pixels change continuously; keep text contrast independent of them. */
+    background: #0b0d12;
     color: #fff;
     text-align: center;
     font-size: 1.02rem;

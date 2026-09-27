@@ -101,3 +101,6 @@ code errors without modifying inputs.
 
 [Dependency checks](dependency-policy.md) use offline fixtures for license,
 vulnerability, outdated and scanner-failure decisions; live scans remain separate.
+
+[Camera permission recovery](camera-permissions.md) documents safe browser hints,
+simulated error states, preflight checks and cleanup after a late permission grant.

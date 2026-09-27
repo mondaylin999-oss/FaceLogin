@@ -47,6 +47,7 @@
         <div class="samples" id="sample-dots" role="img" aria-label="0 samples captured"></div>
 
         <p class="status-line" id="capture-status" role="status" aria-live="polite"></p>
+        {% include "_camera_help.html" %}
 
         <section class="card mt-4" id="enrollment-guidance" aria-labelledby="guidance-title"
                  data-min-ratio="{{ config.FACE_MIN_RATIO }}" data-max-ratio="{{ config.FACE_MAX_RATIO }}">

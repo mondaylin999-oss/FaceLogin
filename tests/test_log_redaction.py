@@ -92,6 +92,8 @@ def test_extra_fields_and_exception_text_are_not_emitted():
     record.image = b"sensitive-image"
     record.database_url = "postgresql://user:pass@host/db"
     record.audit_user_id = 42
+    # Legitimate timestamps may contain the same digits as a numeric user ID.
+    record.created = 42
     try:
         raise RuntimeError("password=private-value")
     except RuntimeError:
@@ -101,12 +103,14 @@ def test_extra_fields_and_exception_text_are_not_emitted():
     )
     assert payload["error_type"] == "RuntimeError"
     assert payload["user_identifier"].startswith("u_")
+    assert payload["user_identifier"] != "42"
+    assert "audit_user_id" not in payload
+    assert "42" in payload["timestamp"]
     for secret in (
         "short-token",
         "sensitive-image",
         "user:pass",
         "private-value",
-        "42",
     ):
         assert secret not in json.dumps(payload)
     assert record.headers["Authorization"] == REDACTED

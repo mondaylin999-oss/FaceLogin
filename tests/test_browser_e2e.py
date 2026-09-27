@@ -244,6 +244,87 @@ def logout(page):
     page.wait_for_url("**/login")
 
 
+@pytest.mark.parametrize(
+    "name,state,text",
+    [
+        ("NotAllowedError", "permission_denied", "permission was blocked"),
+        ("NotFoundError", "unavailable", "No usable camera"),
+        ("NotReadableError", "busy", "may be busy"),
+        ("SecurityError", "policy", "organization policy"),
+    ],
+)
+def test_camera_recovery_states_are_safe_and_retryable(browser_page, name, state, text):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate(
+        """name => { navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('private-device-detail', name)); }""",
+        name,
+    )
+    page.locator("#btn-scan").click()
+    expect(page.locator("#camera-help")).to_have_attribute("data-camera-state", state)
+    expect(page.locator("[data-camera-message]")).to_contain_text(text)
+    expect(page.locator("#scan-status")).not_to_contain_text("private-device-detail")
+    expect(page.locator("#btn-scan")).to_be_enabled()
+    assert page.locator("#camera").evaluate("video => video.srcObject === null")
+
+
+@pytest.mark.parametrize(
+    "capability,state",
+    [("isSecureContext", "insecure"), ("isSupported", "unsupported")],
+)
+def test_camera_preflight_does_not_request_permission(browser_page, capability, state):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate(
+        """capability => {
+        window.mediaRequests=0;
+        navigator.mediaDevices.getUserMedia=()=>{window.mediaRequests++;throw new Error('unexpected request');};
+        CameraController.prototype[capability]=()=>false;
+    }""",
+        capability,
+    )
+    page.locator("#btn-scan").click()
+    expect(page.locator("#camera-help")).to_have_attribute("data-camera-state", state)
+    assert page.evaluate("window.mediaRequests") == 0
+    expect(page.locator("#scan-status")).to_contain_text("camera access is optional")
+
+
+def test_camera_browser_recovery_instructions(browser_page):
+    page = browser_page
+    page.goto("/face/login")
+    result = page.evaluate(
+        """() => ['Edg/100','Firefox/100','Chrome/100','Version/16 Safari/100','iPhone CriOS/100','Other']
+        .map(agent=>cameraBrowserAdvice(agent))"""
+    )
+    for advice, expected in zip(
+        result,
+        ["Edge", "Firefox", "Chrome", "Safari on Mac", "iPhone", "site-permission"],
+    ):
+        assert expected in advice
+
+
+def test_pending_camera_grant_is_discarded_after_stop(browser_page):
+    page = browser_page
+    page.goto("/face/login")
+    result = page.evaluate("""async () => {
+        let resolve,stops=0;
+        navigator.mediaDevices.getUserMedia=()=>new Promise(done=>{resolve=done;});
+        const camera=new CameraController(document.querySelector('#camera'));
+        const pending=camera.start().catch(error=>error.cameraCode);
+        await Promise.resolve();
+        camera.stop();
+        resolve({getTracks:()=>[{stop(){stops++;}}]});
+        const code=await pending;
+        return {code,stops,running:camera.isRunning(),video:camera.video.srcObject};
+    }""")
+    assert result == {"code": "cancelled", "stops": 1, "running": False, "video": None}
+
+
 def test_liveness_progress_current_completed_and_waiting(browser_app, browser_page):
     from playwright.sync_api import expect
 

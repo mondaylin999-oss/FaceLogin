@@ -20,6 +20,7 @@ from app_factory.version import get_app_version_metadata
 from app_factory.extensions import init_extensions
 from app_factory.lifecycle import ensure_runtime_lifecycle, preload_face_model
 from app_factory.logging_setup import configure_logging
+from services.metrics import configure_metrics
 from app_factory.routes import register_blueprints
 from app_factory.security import register_error_handlers, register_request_hooks
 
@@ -60,6 +61,7 @@ def create_app(
     validate_app_config(app)
     configure_logging(app)
     configure_sessions(app)
+    configure_metrics(app)
     init_extensions(app)
     register_blueprints(app)
     register_error_handlers(app)

@@ -57,6 +57,8 @@ def _env_float(name: str, default: float) -> float:
 class BaseConfig:
     """Settings shared by every environment."""
 
+    METRICS_TOKEN = os.environ.get("METRICS_TOKEN", "")
+
     # -- Paths -------------------------------------------------------------
     BASE_DIR: Path = BASE_DIR
     #: Raw face crops (only written when STORE_FACE_IMAGES=True).  Deliberately

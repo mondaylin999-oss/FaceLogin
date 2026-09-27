@@ -42,6 +42,9 @@ def record_login(
     if method not in LoginMethod.ALL:
         raise ValueError(f"Unknown login method {method!r}")
 
+    from services.metrics import record_login_outcome
+    record_login_outcome(method, success)
+
     entry = LoginLog(
         user_id=user.id if user is not None else None,
         login_method=method,

@@ -51,6 +51,8 @@ def _database_ready(app) -> bool:
                 # permission without reading any account or biometric rows.
                 connection.execute(select(*table.columns).limit(0))
     except (SQLAlchemyError, RuntimeError):
+        from services.metrics import record_database_failure
+        record_database_failure()
         return False
     return True
 

@@ -15,6 +15,8 @@ logger = logging.getLogger("facelogin.db")
 
 def log_database_error(operation: str | None = None, *, logger_obj: logging.Logger | None = None) -> None:
     """Log SQLAlchemy failures without exposing raw database payloads."""
+    from services.metrics import record_database_failure
+    record_database_failure()
     target = logger_obj or logger
     if operation:
         target.exception("Database error while %s", operation)

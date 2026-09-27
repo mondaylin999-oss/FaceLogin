@@ -159,6 +159,8 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(SQLAlchemyError)
     def database_error(error: SQLAlchemyError):
+        from services.metrics import record_database_failure
+        record_database_failure()
         db.session.rollback()
         logger.exception(
             "Database request failed",

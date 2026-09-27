@@ -54,9 +54,9 @@ DO $$
 DECLARE
     clash TEXT;
 BEGIN
-    SELECT string_agg(LOWER(username), ', ')
+    SELECT string_agg(username, ', ')
       INTO clash
-      FROM (SELECT username FROM users GROUP BY LOWER(username) HAVING COUNT(*) > 1) AS d;
+      FROM (SELECT LOWER(username) AS username FROM users GROUP BY LOWER(username) HAVING COUNT(*) > 1) AS d;
 
     IF clash IS NULL THEN
         CREATE UNIQUE INDEX IF NOT EXISTS ix_users_username_lower ON users (LOWER(username));

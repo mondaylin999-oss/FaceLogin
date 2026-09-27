@@ -1,0 +1,20 @@
+[tool.black]
+target-version = ['py310']
+include = '(services/domain_models\.py|verify/ci_checks\.py|tests/test_ci_checks\.py|tests/test_migrations\.py)$'
+
+[tool.ruff]
+target-version = 'py310'
+extend-exclude = ['venv', '.venv', 'tests/browser_tools/node_modules']
+
+[tool.ruff.lint]
+# Initial correctness gate; task 137 expands style rules and formatting scope.
+select = ['E9', 'F63', 'F7', 'F82']
+
+[tool.mypy]
+python_version = '3.10'
+files = ['services/domain_models.py', 'verify/ci_checks.py']
+check_untyped_defs = true
+warn_unused_ignores = true
+follow_imports = 'skip'
+# Imports outside this initial typed boundary are not claimed as checked.
+ignore_missing_imports = true

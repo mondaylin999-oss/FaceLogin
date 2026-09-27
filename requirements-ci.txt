@@ -1,0 +1,7 @@
+# CI-only tools; never install in the production runtime.
+ruff==0.16.9
+black==26.5.1
+mypy==2.3.1
+bandit==1.9.4
+pip-audit==2.10.1
+PyYAML==6.0.3

@@ -74,3 +74,6 @@ backend flows with a simulated camera; opt in with `--browser-e2e`.
 
 [Accessibility automation](accessibility-tests.md) adds strict local axe scans of
 authentication, dashboard, profile, history, privacy and error pages in both themes.
+
+[Pull-request checks](ci-pipeline.md) combine quality, security, SQL migration,
+deployment input, PostgreSQL, and browser gates with explicit scope and limitations.

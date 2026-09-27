@@ -7,7 +7,8 @@ production secrets. There are no path filters or continue-on-error bypasses.
 | Workflow/job | Checks |
 | --- | --- |
 | Pull request checks / quality | Black, Ruff, mypy, deployment manifests, SQLite suite and 99% service coverage |
-| Pull request checks / security | Bandit source scan; pip-audit of installed production plus CI dependencies |
+| Pull request checks / security | Bandit; Python vulnerability, license and outdated-package checks |
+| Pull request checks / browser-dependencies | npm vulnerability, lockfile license and outdated-package checks |
 | PostgreSQL integration tests | PostgreSQL 16/18; real SQL schema/migration validation followed by integration and concurrency tests |
 | Browser end-to-end tests | Real Chromium journeys and axe accessibility scans |
 
@@ -26,6 +27,9 @@ Low-severity/confidence findings are outside this gate. pip-audit fails on known
 vulnerabilities or audit failures, with no ignored advisory IDs. It audits the
 resolved environment, including tools and Linux face dependencies in CI, not
 only direct manifest pins. No automatic dependency upgrades are performed.
+
+[Dependency policy](dependency-policy.md) adds fail-closed metadata/license
+review and outdated reports; unknown licenses require review, not silent approval.
 
 ## Local commands
 

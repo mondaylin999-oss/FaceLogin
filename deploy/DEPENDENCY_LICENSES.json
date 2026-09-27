@@ -1,0 +1,5 @@
+{
+  "python": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "PSF-2.0", "Python-2.0", "0BSD", "Apache-2.0 OR BSD-3-Clause", "MIT AND Python-2.0"],
+  "python_classifiers": ["MIT License", "BSD License", "Apache Software License", "ISC License (ISCL)", "Python Software Foundation License"],
+  "npm_test_tools": ["MPL-2.0"]
+}

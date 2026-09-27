@@ -83,3 +83,6 @@ with positive and negative parse-only fixtures.
 
 [Quality gates](code-quality.md) verify pinned Black/Ruff reject bad layout and
 code errors without modifying inputs.
+
+[Dependency checks](dependency-policy.md) use offline fixtures for license,
+vulnerability, outdated and scanner-failure decisions; live scans remain separate.

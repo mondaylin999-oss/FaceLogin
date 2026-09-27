@@ -94,8 +94,16 @@
         {% endif %}
     {% else %}
         <div class="empty">
-            <h3>No activity yet</h3>
-            <p>Sign-ins will be listed here as soon as they happen.</p>
+            {% if pagination.total %}
+                <h3>No activity on this page</h3>
+                <p>The requested page has no records. Your other sign-in records are still available.</p>
+                <a class="btn btn-secondary" href="{{ url_for('dashboard.login_history', page=1) }}">Go to first page</a>
+            {% else %}
+                <h3>No login history available</h3>
+                <p>There are no stored sign-in records to display. New attempts appear here when recorded;
+                   older records may have been removed under the retention policy.</p>
+                <a class="btn btn-secondary" href="{{ url_for('dashboard.dashboard') }}">Back to dashboard</a>
+            {% endif %}
         </div>
     {% endif %}
 </div>

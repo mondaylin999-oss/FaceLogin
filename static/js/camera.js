@@ -24,7 +24,8 @@
             case "NotAllowedError":
             case "PermissionDeniedError":
                 return "Camera permission was blocked. Allow camera access for this site " +
-                       "in your browser settings, then reload the page.";
+                       "in your browser settings, then try again. If camera access is not available, " +
+                       "use your password or a registered passkey; camera access is optional.";
             case "NotFoundError":
             case "DevicesNotFoundError":
                 return "No camera was found on this device. You can sign in with your password instead.";

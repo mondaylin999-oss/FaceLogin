@@ -26,8 +26,8 @@
         <span aria-hidden="true">▲</span>
         <span>
             <strong>Face sign-in is not set up yet.</strong>
-            You are signing in with your password only.
-            <a href="{{ url_for('face.face_register') }}">Register your face now</a>.
+            Keep using your password or a registered passkey, or
+            <a href="{{ url_for('face.face_register') }}">register your face</a> if you want camera sign-in.
         </span>
     </div>
 {% endif %}
@@ -58,7 +58,7 @@
                 {% endif %}
             </span>
             <span class="stat-note">
-                {% if face_registered %}{{ face_samples }} samples enrolled{% else %}Password only{% endif %}
+                {% if face_registered %}{{ face_samples }} samples enrolled{% else %}Face enrollment is optional{% endif %}
             </span>
         </div>
     </div>
@@ -135,8 +135,9 @@
             </div>
         {% else %}
             <div class="empty">
-                <h3>Nothing here yet</h3>
-                <p>Your sign-ins will appear here.</p>
+                <h3>No recent sign-in activity</h3>
+                <p>No records are available to display. This does not mean your account is new.</p>
+                <a href="{{ url_for('dashboard.login_history') }}">View all login history</a>
             </div>
         {% endif %}
     </div>

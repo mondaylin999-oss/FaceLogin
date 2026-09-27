@@ -51,6 +51,24 @@
         });
     }
 
+    /** Fixed recovery advice for service errors; never show raw exception data. */
+    function errorMessage(result) {
+        var data = result.data || {};
+        if (data.code === "engine_unavailable") {
+            return "Face recognition is temporarily unavailable. Use your password or a registered passkey. " +
+                   "If enrolling, return to your profile and try later.";
+        }
+        if (data.code === "database_unavailable") {
+            return "Account data is temporarily unavailable. Wait a moment and try again. " +
+                   "If you were saving a change, check your profile before submitting it again.";
+        }
+        if (result.status >= 500 || data.code === "bad_response") {
+            return "The server could not complete this request. Try again later. " +
+                   "If you were saving a change, check your profile before repeating it.";
+        }
+        return data.message || "This request could not finish. Please try again.";
+    }
+
     /** A transient message in the bottom-right corner. Announced politely. */
     function toast(message, tone, timeoutMs) {
         var region = document.getElementById("toast-region");
@@ -134,6 +152,7 @@
     window.FaceLogin = {
         csrfToken: csrfToken,
         postJSON: postJSON,
+        errorMessage: errorMessage,
         toast: toast,
         setStatus: setStatus,
         setBusy: setBusy,

@@ -1,5 +1,8 @@
 # Service-layer regression coverage
 
+[Empty/error-state tests](empty-error-states.md) cover user recovery guidance,
+with separate opt-in browser checks for camera and service failures.
+
 [Deployment smoke checks](deployment-smoke.md) provide separate GET-only
 post-deployment checks; local tests do not contact hosting providers.
 

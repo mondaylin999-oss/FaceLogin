@@ -145,6 +145,88 @@ def logout(page):
     page.wait_for_url("**/login")
 
 
+@pytest.mark.parametrize("enrollment", [False, True])
+def test_camera_denial_has_recovery_not_identity_failure(browser_page, enrollment):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    if enrollment:
+        register(page)
+    else:
+        page.goto("/face/login")
+    page.evaluate(
+        """() => { navigator.mediaDevices.getUserMedia = () =>
+            Promise.reject(new DOMException('private-camera-detail', 'NotAllowedError')); }"""
+    )
+    page.locator("#btn-start" if enrollment else "#btn-scan").click()
+    status = page.locator("#capture-status" if enrollment else "#scan-status")
+    expect(status).to_contain_text("Allow camera access for this site")
+    expect(status).to_contain_text("registered passkey")
+    expect(status).not_to_contain_text("private-camera-detail")
+    assert page.locator("#camera").evaluate("video => video.srcObject === null")
+    if not enrollment:
+        expect(page.locator("#face-failure-title")).to_have_text(
+            "Face sign-in could not finish."
+        )
+        expect(
+            page.get_by_role("link", name="Other sign-in options, including passkeys")
+        ).to_be_visible()
+
+
+@pytest.mark.parametrize("code", ["engine_unavailable", "database_unavailable"])
+def test_face_service_error_stops_frame_loop(browser_page, code):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.evaluate(
+        """code => {
+            const original = FaceLogin.postJSON;
+            window.failureCalls = 0;
+            FaceLogin.postJSON = (url, body) => {
+                if (url === '/api/face/login') {
+                    window.failureCalls++;
+                    return Promise.resolve({ok:false, status:503,
+                        data:{code:code, message:'private-server-detail'}});
+                }
+                return original(url, body);
+            };
+        }""",
+        code,
+    )
+    page.locator("#btn-scan").click()
+    expect(page.locator("#fail-box")).to_be_visible()
+    expect(page.locator("#scan-status")).to_contain_text("temporarily unavailable")
+    expect(page.locator("#scan-status")).not_to_contain_text("private-server-detail")
+    expect(page.locator("#face-failure-title")).to_have_text(
+        "Face sign-in could not finish."
+    )
+    assert page.locator("#camera").evaluate("video => video.srcObject === null")
+    page.wait_for_timeout(1000)
+    assert page.evaluate("window.failureCalls") == 1
+
+
+@pytest.mark.parametrize("code", ["engine_unavailable", "database_unavailable"])
+def test_enrollment_service_failure_releases_camera(browser_page, code):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    page.locator("#btn-start").click()
+    expect(page.locator("#btn-capture")).to_be_visible()
+    page.evaluate(
+        """code => { FaceLogin.postJSON = () => Promise.resolve({ok:false,
+            status:503, data:{code:code, message:'private-server-detail'}}); }""",
+        code,
+    )
+    page.locator("#btn-capture").click()
+    expect(page.locator("#capture-status")).to_contain_text("temporarily unavailable")
+    expect(page.locator("#capture-status")).not_to_contain_text("private-server-detail")
+    expect(page.locator("#btn-start")).to_be_visible()
+    expect(page.locator("#btn-finish")).to_be_disabled()
+    assert page.locator("#camera").evaluate("video => video.srcObject === null")
+
+
 def test_registration_password_camera_face_login_deletion_and_logout(
     browser_app, browser_page
 ):

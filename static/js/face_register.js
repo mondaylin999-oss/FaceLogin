@@ -65,6 +65,19 @@
         stage.setAttribute("data-state", "");
     }
 
+    function showFailure(result) {
+        var message = api.errorMessage(result);
+        api.setStatus(status, message, "err");
+        if (result.status >= 500 || result.data.code === "engine_unavailable" ||
+                result.data.code === "database_unavailable" || result.data.code === "bad_response") {
+            camera.stop();
+            showOverlay(message);
+            startBtn.hidden = false;
+            captureBtn.hidden = true;
+            finishBtn.disabled = true;
+        }
+    }
+
     /* ---- Start ------------------------------------------------------- */
     startBtn.addEventListener("click", function () {
         api.setBusy(startBtn, true, "Starting camera…");
@@ -75,7 +88,9 @@
             .then(function (result) {
                 api.setBusy(startBtn, false);
                 if (!result.ok) {
-                    api.setStatus(status, result.data.message, "err");
+                    camera.stop();
+                    showOverlay(api.errorMessage(result));
+                    showFailure(result);
                     return;
                 }
                 captured = 0;
@@ -115,7 +130,7 @@
 
                 if (!result.ok) {
                     stage.setAttribute("data-state", "bad");
-                    api.setStatus(status, result.data.message, "err");
+                    showFailure(result);
                     return;
                 }
 
@@ -144,7 +159,7 @@
                 busy = false;
                 api.setBusy(finishBtn, false);
                 if (!result.ok) {
-                    api.setStatus(status, result.data.message, "err");
+                    showFailure(result);
                     return;
                 }
                 camera.stop();

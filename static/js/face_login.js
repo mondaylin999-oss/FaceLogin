@@ -81,9 +81,11 @@
         api.setBusy(startBtn, false);
     }
 
-    function offerFallback(message) {
+    function offerFallback(message, code) {
         stopScanning();
         api.setStatus(status, message, "err");
+        document.getElementById("face-failure-title").textContent =
+            code === "no_match" ? "Face not recognized." : "Face sign-in could not finish.";
         failBox.hidden = false;
         failBox.querySelector("a.btn-primary").focus();
     }
@@ -105,7 +107,7 @@
                     return;
                 }
                 if (!result.ok) {
-                    offerFallback(result.data.message || "Face sign-in could not be started.");
+                    offerFallback(api.errorMessage(result), result.data.code);
                     return;
                 }
 
@@ -187,7 +189,7 @@
 
             /* Definitive refusal: stop and offer the password. */
             if (data.code === "no_match" || data.code === "liveness_failed") {
-                offerFallback(data.message || "Face not recognized.");
+                offerFallback(data.message || "Face not recognized.", data.code);
                 return;
             }
             if (data.code === "challenge_expired") {
@@ -198,8 +200,9 @@
                 offerFallback("Too many attempts. Please wait a minute, or use your password.");
                 return;
             }
-            if (data.code === "engine_unavailable") {
-                offerFallback(data.message || "Face sign-in is unavailable. Please use your password.");
+            if (data.code === "engine_unavailable" || data.code === "database_unavailable" ||
+                    result.status >= 500 || data.code === "bad_response") {
+                offerFallback(api.errorMessage(result), data.code);
                 return;
             }
             if (data.code === "network_error") {

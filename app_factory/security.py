@@ -91,7 +91,20 @@ def register_error_handlers(app: Flask) -> None:
             return ApiError(message=message, code=code, status=status).as_response()
         return (
             render_template(
-                "error.html", status=status, title=title, message=message, hint=hint
+                "error.html",
+                status=status,
+                title=title,
+                message=message,
+                hint=hint,
+                retry_url=(
+                    request.path
+                    if status == 503
+                    and request.method == "GET"
+                    and request.path.startswith("/")
+                    and not request.path.startswith("//")
+                    and "\\" not in request.path
+                    else None
+                ),
             ),
             status,
         )
@@ -202,7 +215,9 @@ def register_error_handlers(app: Flask) -> None:
             "The database is unavailable right now. Please try again shortly.",
             "database_unavailable",
             "Service unavailable",
-            "If this keeps happening, check that PostgreSQL is running.",
+            "Wait a moment, then try loading the page again. If you were saving a change, "
+            "check your profile or history before submitting it again. If the problem "
+            "continues, contact the site administrator; you do not need to change your device settings.",
         )
 
     @app.errorhandler(Exception)

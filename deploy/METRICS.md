@@ -41,6 +41,8 @@ external service or monitoring subscription is required by this change.
 
 Initial reliability targets, scope, measurement gaps and error-budget formulas
 are documented in [SLOS.md](SLOS.md), with versioned definitions in SLOS.json.
+Alert definitions, added pool-timeout/engine-failure signals, and job-event
+collection requirements are documented in [ALERTS.md](ALERTS.md).
 
 ## Privacy-safe face metrics (task 114)
 

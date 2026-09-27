@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -16,7 +17,7 @@ logger = logging.getLogger("facelogin.db")
 def log_database_error(operation: str | None = None, *, logger_obj: logging.Logger | None = None) -> None:
     """Log SQLAlchemy failures without exposing raw database payloads."""
     from services.metrics import record_database_failure
-    record_database_failure()
+    record_database_failure(sys.exc_info()[1])
     target = logger_obj or logger
     if operation:
         target.exception("Database error while %s", operation)

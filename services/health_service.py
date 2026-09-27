@@ -51,9 +51,9 @@ def _database_ready(app) -> bool:
                 # LIMIT 0 verifies the connection, table, columns, and SELECT
                 # permission without reading any account or biometric rows.
                 connection.execute(select(*table.columns).limit(0))
-    except (SQLAlchemyError, RuntimeError):
+    except (SQLAlchemyError, RuntimeError) as error:
         from services.metrics import record_database_failure
-        record_database_failure()
+        record_database_failure(error)
         return False
     return True
 

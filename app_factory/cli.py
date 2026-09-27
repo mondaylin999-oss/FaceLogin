@@ -1,4 +1,6 @@
 import click
+import logging
+import json
 from flask import Flask
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -7,6 +9,24 @@ from app_factory.configuration import safe_db_label
 
 
 def register_cli(app: Flask) -> None:
+    @app.cli.command("evaluate-alerts")
+    def evaluate_alerts_command() -> None:
+        """Evaluate collected aggregate JSON from stdin; no notifications sent."""
+        from services.alert_service import evaluate_alerts
+        try:
+            payload = click.get_text_stream("stdin").read(1_000_001)
+            if len(payload) > 1_000_000:
+                raise ValueError("Oversized input")
+            results = evaluate_alerts(json.loads(payload))
+        except (ValueError, TypeError):
+            click.echo("Invalid or oversized aggregate alert input.", err=True)
+            raise SystemExit(2) from None
+        click.echo(json.dumps(results, separators=(",", ":")))
+        if any(item["state"] == "firing" for item in results):
+            raise SystemExit(1)
+        if any(item["state"] == "unknown" for item in results):
+            raise SystemExit(2)
+
     @app.cli.command("init-db")
     @click.option("--drop", is_flag=True, help="DANGER: drop every table first.")
     def init_db(drop: bool) -> None:
@@ -87,7 +107,20 @@ def register_cli(app: Flask) -> None:
         """Delete stored face crops past their retention period."""
         from services.identity_service import purge_expired_images
 
-        removed = purge_expired_images()
+        try:
+            removed = purge_expired_images()
+        except Exception:
+            logging.getLogger("facelogin.cleanup").error(
+                "Face-image cleanup failed", extra={"event": "cleanup.face_images.failed"},
+            )
+            from extensions import db
+            try:
+                db.session.rollback()
+            finally:
+                raise click.ClickException("Face-image cleanup failed. Check database and storage availability; review server logs.") from None
+        logging.getLogger("facelogin.cleanup").info(
+            "Face-image cleanup completed", extra={"event": "cleanup.face_images.completed"},
+        )
         click.secho(f"Removed {removed} expired face crop(s).", fg="green")
 
     @app.cli.command("check-config")

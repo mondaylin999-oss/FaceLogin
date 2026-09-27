@@ -19,6 +19,8 @@ class ApplicationMetrics:
         self.latency = defaultdict(lambda: [0, 0.0, [0] * len(self.BUCKETS)])
         self.logins = defaultdict(int)
         self.database_failures = 0
+        self.database_pool_timeouts = 0
+        self.face_engine_failures = 0
         self.face_failures = defaultdict(int)
         self.face_duration = defaultdict(lambda: [0, 0.0, [0] * len(self.BUCKETS)])
 
@@ -78,6 +80,10 @@ class ApplicationMetrics:
                     lines.append(f"facelogin_login_outcomes_total{labels(method=method, outcome=outcome)} {self.logins[(method, outcome)]}")
             family("facelogin_database_failures_total", "counter", "Database failures observed at application boundaries; deduplicated per request.")
             lines.append(f"facelogin_database_failures_total {self.database_failures}")
+            family("facelogin_database_pool_timeouts_total", "counter", "SQLAlchemy pool checkout timeouts; deduplicated per request.")
+            lines.append(f"facelogin_database_pool_timeouts_total {self.database_pool_timeouts}")
+            family("facelogin_face_engine_failures_total", "counter", "Face engine preload or frame-processing runtime failures.")
+            lines.append(f"facelogin_face_engine_failures_total {self.face_engine_failures}")
             family("facelogin_face_model_loaded", "gauge", "Whether the face model is loaded in this process; scraping never loads it.")
             lines.append(f"facelogin_face_model_loaded {int(model_loaded)}")
             for category, reasons in FACE_FAILURE_REASONS.items():
@@ -135,16 +141,27 @@ def record_login_outcome(method, success):
             metrics.logins[(method, "success" if success else "failure")] += 1
 
 
-def record_database_failure():
+def record_face_engine_failure():
+    if has_app_context():
+        metrics = current_app.extensions["facelogin.metrics"]
+        with metrics.lock:
+            metrics.face_engine_failures += 1
+
+
+def record_database_failure(error=None):
     if not has_app_context():
         return
-    if has_request_context():
-        if request.environ.get("facelogin.metrics_database_failure", False):
-            return
-        request.environ["facelogin.metrics_database_failure"] = True
+    from sqlalchemy.exc import TimeoutError as PoolTimeoutError
+    is_pool_timeout = isinstance(error, PoolTimeoutError)
     metrics = current_app.extensions["facelogin.metrics"]
+    environment = request.environ if has_request_context() else {}
     with metrics.lock:
-        metrics.database_failures += 1
+        if not environment.get("facelogin.metrics_database_failure"):
+            metrics.database_failures += 1
+            environment["facelogin.metrics_database_failure"] = True
+        if is_pool_timeout and not environment.get("facelogin.metrics_pool_timeout"):
+            metrics.database_pool_timeouts += 1
+            environment["facelogin.metrics_pool_timeout"] = True
 
 
 def configure_metrics(app):

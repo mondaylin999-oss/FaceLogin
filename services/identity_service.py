@@ -349,15 +349,19 @@ def _store_image(image: np.ndarray, sample: FaceSample) -> str | None:
         return None
 
 
-def _delete_image(row: FaceData) -> None:
+def _delete_image(row: FaceData, *, strict: bool = False) -> None:
     """Remove the crop belonging to *row*, if there is one."""
     if not row.image_path:
         return
     try:
         target = _upload_dir() / os.path.basename(row.image_path)
-        if target.is_file():
+        if strict:
+            target.unlink(missing_ok=True)
+        elif target.is_file():
             target.unlink()
     except OSError:  # pragma: no cover - best effort
+        if strict:
+            raise
         logger.warning("Could not delete face crop %s", row.image_path)
 
 
@@ -379,7 +383,7 @@ def purge_expired_images() -> int:
         if created.tzinfo is None:
             created = created.replace(tzinfo=timezone.utc)
         if created < cutoff:
-            _delete_image(row)
+            _delete_image(row, strict=True)
             row.image_path = None
             removed += 1
     if removed:

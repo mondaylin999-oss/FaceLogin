@@ -21,6 +21,10 @@ def preload_face_model(app) -> None:
     try:
         get_face_service(app.config).load()
     except Exception as exc:  # pragma: no cover - environment dependent
+        from services.metrics import record_face_engine_failure
+        # Eager loading may run without an active Flask application context.
+        with app.app_context():
+            record_face_engine_failure()
         from startup_errors import classify_startup_failure, report_startup_failure
         failure = classify_startup_failure(exc, "model")
         app.extensions.setdefault("facelogin.startup_warnings", []).append(

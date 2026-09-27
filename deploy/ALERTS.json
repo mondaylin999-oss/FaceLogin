@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "maximum_measurement_age_seconds": 120,
+  "rules": [
+    {"id":"failed_login_spike","severity":"warning","window_seconds":300,"hold_seconds":300,"conditions":{"attempts":{"gte":100},"failures":{"gte":50},"failure_ratio":{"gte":0.5},"baseline_multiple":{"gte":3}},"remediation":"Investigate aggregate login traffic and rate limiting; do not weaken authentication controls."},
+    {"id":"required_face_model_unavailable","severity":"critical","window_seconds":300,"hold_seconds":120,"conditions":{"model_required":{"eq":1},"model_loaded":{"eq":0}},"remediation":"Check model files, providers and runtime dependencies; preserve password fallback."},
+    {"id":"face_engine_failure_burst","severity":"warning","window_seconds":300,"hold_seconds":0,"conditions":{"failures":{"gte":3}},"remediation":"Review face-engine startup/runtime failures and dependency readiness."},
+    {"id":"database_pool_exhaustion","severity":"critical","window_seconds":300,"hold_seconds":0,"conditions":{"pool_timeouts":{"gte":1}},"remediation":"Check connection leaks, database capacity, worker/pool sizing and slow transactions."},
+    {"id":"http_error_rate_increase","severity":"critical","window_seconds":300,"hold_seconds":300,"conditions":{"requests":{"gte":100},"error_ratio":{"gte":0.05}},"remediation":"Investigate recent deployments and database/runtime failures; assess rollback using the runbook."},
+    {"id":"face_image_cleanup_failure","severity":"warning","window_seconds":3600,"hold_seconds":0,"conditions":{"failed_runs":{"gte":1}},"remediation":"Check cleanup scheduler logs, storage permissions and database availability before retrying."}
+  ]
+}

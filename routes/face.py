@@ -29,7 +29,7 @@ from extensions import limiter
 from models.login_log import LoginMethod
 from services import identity_service, liveness, login_service, session_service
 from services.face_service import FaceError, get_face_service
-from services.metrics import measure_face_processing, record_face_failure
+from services.metrics import measure_face_processing, record_face_failure, record_face_engine_failure
 from services.security_event_service import record_security_event
 from services.liveness import challenge_store
 from utils.responses import fail, ok
@@ -97,6 +97,7 @@ def api_register_sample():
         record_face_failure("quality_failures", exc.code)
         return fail(exc.message, code=exc.code, status=400)
     except RuntimeError as exc:
+        record_face_engine_failure()
         logger.error("Face pipeline unavailable during enrolment: %s", exc)
         return fail(
             "Face recognition is unavailable right now. Please try again later.",
@@ -273,6 +274,7 @@ def api_face_login():
         record_face_failure("quality_failures", exc.code)
         return fail(exc.message, code=exc.code, status=400)
     except RuntimeError as exc:
+        record_face_engine_failure()
         logger.error("Face pipeline unavailable during sign-in: %s", exc)
         return fail(
             "Face sign-in is unavailable right now. Please use your password.",

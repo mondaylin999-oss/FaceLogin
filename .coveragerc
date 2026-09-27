@@ -1,0 +1,16 @@
+[run]
+branch = True
+source = services
+
+[report]
+include =
+    services/auth_service.py
+    services/identity_service.py
+    services/liveness.py
+    services/face_index.py
+    services/login_service.py
+    services/passkey_service.py
+    services/session_service.py
+show_missing = True
+precision = 2
+fail_under = 99

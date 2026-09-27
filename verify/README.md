@@ -37,11 +37,14 @@ python -m pytest -v       # one line per test
 python -m pytest tests/test_face.py -v
 ```
 
-These need **no** PostgreSQL, **no** webcam and **no** downloaded model: the
-suite runs on SQLite in memory and replaces only `FaceService.detect` with a
-scriptable fake. Everything else — JPEG decoding, the quality gates, the
-cosine maths, the search index, the transactions, every HTTP route — is the
-real code.
+These need **no** PostgreSQL, **no** webcam and **no** downloaded model. The
+shared application fixture uses SQLite in memory, and face route tests replace
+`FaceService.detect` with a scriptable fake while exercising real JPEG decoding,
+quality gates, cosine maths, search indexes and transactions. Passkey route tests
+stub service outcomes; direct service tests inject controlled dependency/commit
+failures and synthetic cryptographic-verifier results. See the
+[service testing guide](../docs/testing.md) for the branch-coverage command,
+covered contracts, and explicit limits.
 
 ## 3. `verify_api.py` — the running application
 

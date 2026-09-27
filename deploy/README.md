@@ -3,6 +3,9 @@
 `python app.py` runs Flask's development server. It is not built to face the
 internet. This folder is about what to do instead.
 
+For production incidents and approved recovery procedures, use the
+[operational runbook](RUNBOOK.md).
+
 Before anything else, understand the one constraint that shapes every choice
 below:
 

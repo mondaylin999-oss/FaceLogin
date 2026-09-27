@@ -1,5 +1,8 @@
 # Service-layer regression coverage
 
+[Security dashboard tests](security-dashboard.md) cover account isolation,
+minimized metadata, bounded activity, methods and recommended-action states.
+
 [Empty/error-state tests](empty-error-states.md) cover user recovery guidance,
 with separate opt-in browser checks for camera and service failures.
 

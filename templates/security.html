@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}Account security · FaceLogin{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Account security</h1>
+    <p>Review your sign-ins, devices and sign-in methods. Only your account is shown.</p>
+</div>
+
+<div class="grid grid-3 mb-4">
+    <div class="card"><div class="stat">
+        <span class="stat-label">Active sessions</span>
+        <span class="stat-value num">{{ session_count }}</span>
+        <span class="stat-note">Excludes revoked and timed-out sessions</span>
+    </div></div>
+    <div class="card"><div class="stat">
+        <span class="stat-label">Recorded failed attempts</span>
+        <span class="stat-value num">{{ failure_count }}</span>
+        <span class="stat-note">Attributed to your account in the last 7 days</span>
+    </div></div>
+    <div class="card"><div class="stat">
+        <span class="stat-label">Registered passkeys</span>
+        <span class="stat-value num">{{ passkey_count }}</span>
+        <span class="stat-note">Device/browser support is still required</span>
+    </div></div>
+</div>
+
+<section class="card mb-4" aria-labelledby="security-actions">
+    <div class="card-head"><h2 id="security-actions">Recommended next actions</h2></div>
+    <ul>
+        {% if failure_count %}
+        <li>Review the failed attempts below. Failures alone do not prove someone accessed your account.</li>
+        {% endif %}
+        {% if session_count > 1 %}
+        <li>Review your other sessions and revoke any you do not recognize from <a href="{{ url_for('dashboard.sessions') }}">session management</a>.</li>
+        {% endif %}
+        {% if not passkey_count and passkeys_available %}
+        <li><a href="{{ url_for('dashboard.profile') }}#passkey-profile">Add a passkey</a> for a sign-in option that does not send a password to the site.</li>
+        {% elif not passkeys_available %}
+        <li>Passkeys are unavailable on this server. Ask the site administrator about enabling them; keep using your password.</li>
+        {% else %}
+        <li><a href="{{ url_for('dashboard.profile') }}#passkey-profile">Review registered passkeys</a> and remove any you no longer use.</li>
+        {% endif %}
+        <li>If you suspect unwanted access, <a href="{{ url_for('dashboard.sessions') }}">revoke other sessions</a>, then <a href="{{ url_for('dashboard.profile') }}">change your password</a> and review passkeys.</li>
+        <li>Keep your device locked and your browser updated. Never share your password or sign-in codes.</li>
+    </ul>
+    <p class="text-small text-muted">This is an activity summary, not a security score or proof that your account is safe.
+       Retention, unavailable audit writes and anonymous attempts can leave gaps in recorded activity.</p>
+</section>
+
+<section class="card mb-4" aria-labelledby="security-methods">
+    <div class="card-head"><h2 id="security-methods">Sign-in methods</h2></div>
+    <dl class="dl">
+        <dt>Password</dt><dd>Enabled · <a href="{{ url_for('dashboard.profile') }}">Change password</a></dd>
+        <dt>Passkeys</dt><dd>{% if not passkeys_available %}Unavailable on this server{% elif passkey_count %}Registered · {{ passkey_count }} credential{{ '' if passkey_count == 1 else 's' }}{% else %}Not set up{% endif %}</dd>
+        <dt>Face sign-in</dt><dd>{% if not face_allowed %}Temporarily disabled by the site{% elif face_registered %}Enrolled · service availability is not checked here{% else %}Not enrolled · optional{% endif %}
+            · <a href="{{ url_for('dashboard.profile') }}#face-profile">Manage face profile</a></dd>
+    </dl>
+    <p class="text-small text-muted">Registered methods may still be affected by browser support or service downtime.
+       This page does not access your camera or test biometric recognition.</p>
+</section>
+
+<section class="card mb-4" aria-labelledby="security-sessions">
+    <div class="card-head"><h2 id="security-sessions">Active sessions</h2>
+        <a href="{{ url_for('dashboard.sessions') }}">Manage all sessions</a></div>
+    <p class="text-small">Up to five sessions are shown, with the current browser first.
+        Networks are approximate, not locations or proof of identity.</p>
+    {% if security_sessions %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Security session summary">
+        <table>
+            <caption class="visually-hidden">Your active sessions, current browser first</caption>
+            <thead><tr><th scope="col">Device</th><th scope="col">Approximate network</th><th scope="col">Last active</th></tr></thead>
+            <tbody>{% for item in security_sessions %}<tr>
+                <td>{{ item.device }} {% if item.is_current %}<span class="badge badge-ok">Current session</span>{% endif %}</td>
+                <td class="num">{{ item.network }}</td>
+                <td><time data-iso="{{ item.last_activity_at }}">{{ item.last_activity_at }}</time></td>
+            </tr>{% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<div class="empty"><h3>No active sessions to display</h3><p>Reload the page or review session management if this looks unexpected.</p></div>{% endif %}
+</section>
+
+<div class="grid grid-2">
+    <section class="card" aria-labelledby="security-logins">
+        <div class="card-head"><h2 id="security-logins">Recent successful sign-ins</h2></div>
+        {% if recent_logins %}
+        <ul>{% for item in recent_logins %}<li>
+            <time data-iso="{{ item.login_time.isoformat() }}{% if not item.login_time.tzinfo %}+00:00{% endif %}">{{ item.login_time.isoformat() }} UTC</time>
+            · {{ item.login_method|capitalize }}
+        </li>{% endfor %}</ul>
+        {% else %}<div class="empty"><h3>No successful sign-in records available</h3><p>This does not mean your account is new.</p></div>{% endif %}
+        <a href="{{ url_for('dashboard.login_history') }}">View all login history</a>
+    </section>
+    <section class="card" aria-labelledby="security-failures">
+        <div class="card-head"><h2 id="security-failures">Recent failed attempts</h2></div>
+        {% if recent_failures %}
+        <p class="text-small">Showing up to five recorded failures from the last 7 days.</p>
+        <ul>{% for item in recent_failures %}<li>
+            <time data-iso="{{ item.login_time.isoformat() }}{% if not item.login_time.tzinfo %}+00:00{% endif %}">{{ item.login_time.isoformat() }} UTC</time>
+            · {{ item.login_method|capitalize }} · Failed
+        </li>{% endfor %}</ul>
+        {% else %}<div class="empty"><h3>No recorded failures in the last 7 days</h3><p>Unattributed anonymous attempts are not included.</p></div>{% endif %}
+    </section>
+</div>
+{% endblock %}

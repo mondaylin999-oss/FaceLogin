@@ -145,6 +145,29 @@ def logout(page):
     page.wait_for_url("**/login")
 
 
+def test_security_overview_navigation_and_current_session(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    page.get_by_role("navigation", name="Main").get_by_role(
+        "link", name="Security", exact=True
+    ).click()
+    expect(
+        page.get_by_role("heading", name="Account security", exact=True)
+    ).to_be_visible()
+    expect(page.get_by_text("Current session", exact=True)).to_be_visible()
+    expect(page.get_by_role("link", name="Security", exact=True)).to_have_attribute(
+        "aria-current", "page"
+    )
+    page.get_by_role("link", name="Manage all sessions").click()
+    page.wait_for_url("**/sessions")
+    page.goto("/security")
+    page.get_by_role("link", name="Add a passkey", exact=True).click()
+    page.wait_for_url("**/profile#passkey-profile")
+    expect(page.locator("#btn-passkey-register")).to_be_visible()
+
+
 @pytest.mark.parametrize("enrollment", [False, True])
 def test_camera_denial_has_recovery_not_identity_failure(browser_page, enrollment):
     from playwright.sync_api import expect

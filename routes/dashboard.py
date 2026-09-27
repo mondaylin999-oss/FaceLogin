@@ -9,6 +9,7 @@ account's history (requirement 20).
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timedelta, timezone
 
 from flask import (
     abort,
@@ -27,6 +28,50 @@ from services import auth_service, login_service, session_service
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("dashboard", __name__)
+
+
+@bp.get("/security")
+@login_required
+def security_dashboard():
+    """Read-only, account-scoped security overview with minimized metadata."""
+    from models.login_log import LoginLog
+    from services import passkey_service
+    from services.incident_service import face_login_enabled
+
+    sessions = session_service.active_sessions_for_user(current_user)
+    sessions.sort(key=lambda item: not item["is_current"])
+    # SQLite may return timezone-naive values even though storage is UTC.
+    for item in sessions[:5]:
+        activity = datetime.fromisoformat(item["last_activity_at"])
+        if activity.tzinfo is None:
+            item["last_activity_at"] = activity.replace(tzinfo=timezone.utc).isoformat()
+    failures = LoginLog.query.filter(
+        LoginLog.user_id == current_user.id,
+        LoginLog.success.is_(False),
+        LoginLog.login_time >= datetime.now(timezone.utc) - timedelta(days=7),
+    )
+    failure_count = failures.count()
+    recent_failures = (
+        failures.order_by(LoginLog.login_time.desc(), LoginLog.id.desc()).limit(5).all()
+    )
+    response = current_app.make_response(
+        render_template(
+            "security.html",
+            session_count=len(sessions),
+            security_sessions=sessions[:5],
+            recent_logins=login_service.recent_logins(current_user, limit=5),
+            failure_count=failure_count,
+            recent_failures=recent_failures,
+            passkey_count=len(current_user.passkeys),
+            passkeys_available=passkey_service.generate_authentication_options
+            is not None,
+            face_registered=current_user.has_face,
+            face_allowed=face_login_enabled(current_app.config),
+        )
+    )
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @bp.route("/diagnostics", methods=["GET"])

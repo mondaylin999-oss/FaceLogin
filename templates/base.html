@@ -27,6 +27,8 @@
                 <span class="nav-user">Signed in as <strong>{{ current_user.username }}</strong></span>
                 <a class="nav-link" href="{{ url_for('dashboard.dashboard') }}"
                    {% if request.endpoint == 'dashboard.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+                <a class="nav-link" href="{{ url_for('dashboard.security_dashboard') }}"
+                   {% if request.endpoint == 'dashboard.security_dashboard' %}aria-current="page"{% endif %}>Security</a>
                 <a class="nav-link" href="{{ url_for('dashboard.login_history') }}"
                    {% if request.endpoint == 'dashboard.login_history' %}aria-current="page"{% endif %}>Login history</a>
                 <a class="nav-link" href="{{ url_for('dashboard.profile') }}"

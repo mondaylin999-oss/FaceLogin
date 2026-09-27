@@ -93,6 +93,7 @@ def test_authenticated_dashboard_profile_history_and_error_pages(
     page.wait_for_url("**/dashboard")
     for path, status in [
         ("/dashboard", 200),
+        ("/security", 200),
         ("/profile", 200),
         ("/login-history", 200),
         ("/sessions", 200),

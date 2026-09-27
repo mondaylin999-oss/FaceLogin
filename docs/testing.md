@@ -65,3 +65,6 @@ channel normalization, byte limits, and both face image endpoints.
 
 [Deterministic liveness tests](liveness-deterministic-tests.md) inject clock and
 random ordering, cover replay/expiry, and expose a concurrent final-step race.
+
+[Face-threshold regressions](face-threshold-regression.md) use stored anonymous
+synthetic embeddings to pin matching, ambiguity, and verification boundaries.

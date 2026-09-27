@@ -62,3 +62,4 @@ jobs:
           tests/test_auth_properties.py
           tests/test_image_fuzz.py
           tests/test_liveness_deterministic.py
+          tests/test_face_threshold_regression.py

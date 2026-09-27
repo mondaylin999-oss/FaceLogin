@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "dimensions": 512,
+  "provenance": "Hand-authored sparse mathematical vectors; no real person, image, model output, or biometric data.",
+  "vectors": {
+    "axis_0": [[0, 1.0]],
+    "axis_1": [[1, 1.0]],
+    "opposite": [[0, -1.0]],
+    "half": [[0, 0.5], [1, 0.5], [2, 0.5], [3, 0.5]]
+  },
+  "cases": [
+    {"id": "identical", "samples": [["s01", "axis_0", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [true, "s01", "matched", 0.0, null]},
+    {"id": "threshold_below", "samples": [["s01", "half", true, true]], "probes": ["axis_0"], "threshold": 0.499999, "margin": 0.05, "expected": [false, null, "no_match", 0.5, null]},
+    {"id": "threshold_equal", "samples": [["s01", "half", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [true, "s01", "matched", 0.5, null]},
+    {"id": "threshold_above", "samples": [["s01", "half", true, true]], "probes": ["axis_0"], "threshold": 0.500001, "margin": 0.05, "expected": [true, "s01", "matched", 0.5, null]},
+    {"id": "orthogonal_rejected", "samples": [["s01", "axis_1", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "no_match", 1.0, null]},
+    {"id": "opposite_rejected", "samples": [["s01", "opposite", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "no_match", 2.0, null]},
+    {"id": "margin_below", "samples": [["s01", "axis_0", true, true], ["s02", "half", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.499999, "expected": [true, "s01", "matched", 0.0, 0.5]},
+    {"id": "margin_equal", "samples": [["s01", "axis_0", true, true], ["s02", "half", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.5, "expected": [true, "s01", "matched", 0.0, 0.5]},
+    {"id": "margin_above", "samples": [["s01", "axis_0", true, true], ["s02", "half", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.500001, "expected": [false, null, "ambiguous", 0.0, 0.5]},
+    {"id": "tied_owners_fail_closed", "samples": [["s01", "axis_0", true, true], ["s02", "axis_0", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "ambiguous", 0.0, 0.0]},
+    {"id": "same_owner_duplicates_not_runner_up", "samples": [["s01", "axis_0", true, true], ["s01", "axis_0", true, true], ["s02", "half", true, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [true, "s01", "matched", 0.0, 0.5]},
+    {"id": "staged_best_ignored", "samples": [["s01", "half", true, true], ["s02", "axis_0", false, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [true, "s01", "matched", 0.5, null]},
+    {"id": "inactive_account_refused", "samples": [["s01", "axis_0", true, false]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [false, "s01", "inactive_account", 0.0, null]},
+    {"id": "multi_probe_competing_owners", "samples": [["s01", "axis_0", true, true], ["s02", "axis_1", true, true]], "probes": ["axis_0", "axis_1"], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "ambiguous", 0.0, 0.0]},
+    {"id": "empty_probes", "samples": [["s01", "axis_0", true, true]], "probes": [], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "no_match", null, null]},
+    {"id": "no_active_samples", "samples": [["s01", "axis_0", false, true]], "probes": ["axis_0"], "threshold": 0.5, "margin": 0.05, "expected": [false, null, "no_enrolled_faces", null, null]}
+  ]
+}

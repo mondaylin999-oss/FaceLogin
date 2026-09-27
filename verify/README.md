@@ -9,6 +9,9 @@ face-endpoint payload checks, including their native-code/resource limits.
 See [deterministic liveness tests](../docs/liveness-deterministic-tests.md) for
 clock/random injection and the unresolved concurrent replay finding.
 
+See [face-threshold regressions](../docs/face-threshold-regression.md) for the
+stored synthetic matching corpus; these do not calibrate real biometric accuracy.
+
 Four independent checks. Run them in this order; each one assumes the previous
 one passed.
 

@@ -31,7 +31,7 @@ python -m pytest --postgres tests/test_postgres_integration.py tests/test_postgr
 For the same broader database/authentication checks as CI:
 
 ```bash
-python -m pytest --postgres --tb=short tests/test_postgres_integration.py tests/test_postgres_harness.py tests/test_database.py tests/test_auth.py tests/test_face.py tests/test_security.py tests/test_sessions.py tests/test_passkey.py tests/test_service_branches.py tests/test_passkey_service_branches.py tests/test_session_service_branches.py
+python -m pytest --postgres --tb=short -rxX tests/test_postgres_integration.py tests/test_postgres_harness.py tests/test_database.py tests/test_auth.py tests/test_face.py tests/test_security.py tests/test_sessions.py tests/test_passkey.py tests/test_service_branches.py tests/test_passkey_service_branches.py tests/test_session_service_branches.py tests/test_concurrent_enrollment.py
 ```
 
 Stop only the container you created when finished:
@@ -81,9 +81,11 @@ Guard tests run without a server and reject unsafe URLs/schema names.
 
 These tests validate ORM-created schemas, **not** the Supabase migration chain,
 database/schema.sql installation, live Supabase RLS/roles, managed poolers,
-production data, native inference, real passkey signatures, or concurrent
-enrollment. Those need separate checks and must not be inferred from a passing
-integration job.
+production data, native inference, or real passkey signatures. Those need
+separate checks and must not be inferred from a passing integration job.
+[Concurrency tests](concurrent-enrollment.md) now reproduce seven unresolved
+enrollment races as strict expected failures. A successful CI job containing
+those failures does not establish concurrent enrollment safety.
 
 ## Continuous integration
 

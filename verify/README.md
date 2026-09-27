@@ -50,6 +50,9 @@ For real-server database checks, see the
 [PostgreSQL integration guide](../docs/postgres-tests.md). These are opt-in,
 use a disposable local database, and also run in the dedicated CI workflow.
 
+The [concurrent enrollment tests](../docs/concurrent-enrollment.md) reproduce
+seven unresolved races. Their expected failures are not evidence of safety.
+
 ## 3. `verify_api.py` — the running application
 
 ```bash

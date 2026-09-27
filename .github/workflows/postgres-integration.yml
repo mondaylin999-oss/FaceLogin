@@ -52,9 +52,10 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql+psycopg2://facelogin_test:disposable-ci-password@127.0.0.1:5432/facelogin_ci_test
         run: >-
-          python -m pytest --postgres --tb=short
+          python -m pytest --postgres --tb=short -rxX
           tests/test_postgres_integration.py tests/test_postgres_harness.py
           tests/test_database.py tests/test_auth.py tests/test_face.py
           tests/test_security.py tests/test_sessions.py tests/test_passkey.py
           tests/test_service_branches.py tests/test_passkey_service_branches.py
           tests/test_session_service_branches.py
+          tests/test_concurrent_enrollment.py

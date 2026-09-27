@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 
 from flask import (
+    abort,
     Blueprint,
     current_app,
     flash,
@@ -26,6 +27,20 @@ from services import auth_service, login_service, session_service
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("dashboard", __name__)
+
+
+@bp.route("/diagnostics", methods=["GET"])
+@login_required
+def diagnostics():
+    from services.diagnostics_service import can_view_diagnostics, dependency_diagnostics
+    if not can_view_diagnostics(current_user, current_app.config):
+        abort(403)
+    response = current_app.make_response(render_template(
+        "diagnostics.html", checks=dependency_diagnostics(current_app),
+    ))
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @bp.route("/")

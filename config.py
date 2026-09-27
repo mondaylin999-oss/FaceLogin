@@ -59,6 +59,7 @@ class BaseConfig:
 
     METRICS_TOKEN = os.environ.get("METRICS_TOKEN", "")
     READINESS_REQUIRE_FACE_MODEL = _env_bool("READINESS_REQUIRE_FACE_MODEL", True)
+    DIAGNOSTICS_USER_IDS = os.environ.get("DIAGNOSTICS_USER_IDS", "")
 
     # -- Paths -------------------------------------------------------------
     BASE_DIR: Path = BASE_DIR

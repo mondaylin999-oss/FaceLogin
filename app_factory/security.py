@@ -64,6 +64,7 @@ def register_request_hooks(app: Flask) -> None:
     def _template_globals() -> dict:
         from datetime import datetime, timezone
         from flask_wtf.csrf import generate_csrf
+        from services.diagnostics_service import can_view_diagnostics
 
         return {
             "app_name": "FaceLogin",
@@ -71,6 +72,7 @@ def register_request_hooks(app: Flask) -> None:
             "csp_nonce": getattr(request, "csp_nonce", ""),
             "current_year": datetime.now(timezone.utc).year,
             "liveness_enabled": bool(current_app.config["LIVENESS_ENABLED"]),
+            "diagnostics_allowed": can_view_diagnostics(current_user, current_app.config),
         }
 
 

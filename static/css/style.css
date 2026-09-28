@@ -300,6 +300,12 @@ main { flex: 1 0 auto; padding: var(--s6) 0 var(--s7); }
 }
 .field input:focus { border-color: var(--brand-500); }
 .field .hint { font-size: .82rem; color: var(--text-3); margin-top: 5px; }
+.required-indicator { color: var(--err-600); font-size: .78rem; font-weight: 600; margin-left: var(--s1); }
+.field-error { color: var(--err-600); font-size: .85rem; margin: 5px 0 0; }
+.field input[aria-invalid="true"] { border-color: var(--err-600); }
+.field input[aria-invalid="true"]:focus-visible { outline: 2px solid var(--err-600); outline-offset: 2px; }
+.form-actions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; margin-top: var(--s4); }
+.form-actions .btn-block { flex: 1 1 180px; }
 fieldset { border: 0; margin: 0; padding: 0; }
 
 /* --- Flash messages / alerts ------------------------------------------- */

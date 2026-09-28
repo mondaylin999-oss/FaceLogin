@@ -31,11 +31,14 @@
     </dl>
     <p>To withdraw face-storage consent, <a href="{{ url_for('dashboard.profile') }}#face-profile">delete your face data</a>.
         Password and registered-passkey sign-in remain available. Backups may retain deleted data until their operator-defined expiry.</p>
-    <form method="post" action="{{ url_for('dashboard.export_privacy_data') }}">
+    <form method="post" action="{{ url_for('dashboard.export_privacy_data') }}" data-standard-form novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <div class="field"><label for="export-password">Confirm your password to export account data</label>
+        <div class="field"><label for="export-password">Confirm your password to export account data <span class="required-indicator" aria-hidden="true">Required</span></label>
             <input id="export-password" name="password" type="password" autocomplete="current-password" required maxlength="128"></div>
-        <button class="btn btn-secondary" type="submit">Download my data (JSON)</button>
+        <div class="form-actions">
+            <button class="btn btn-secondary" type="submit">Download my data (JSON)</button>
+            <button class="btn btn-ghost" type="reset">Cancel</button>
+        </div>
     </form>
     <p class="text-small">The download includes your account details, face sample metadata,
         passkey labels and login history (including recorded IP and browser details). It excludes

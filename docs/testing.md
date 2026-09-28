@@ -107,3 +107,6 @@ simulated error states, preflight checks and cleanup after a late permission gra
 
 [Privacy controls](privacy-controls.md) cover explicit face-storage consent,
 account-only metadata export, retention disclosure and their test limits.
+
+[Standard forms](standard-forms.md) cover shared validation, required cues,
+keyboard focus, action placement and the server-side fallback.

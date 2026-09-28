@@ -33,24 +33,24 @@
 
         <div class="or-split">or use your password</div>
 
-        <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+        <form method="post" action="{{ url_for('auth.login') }}" data-standard-form novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="next" value="{{ next or '' }}">
 
             <div class="field">
-                <label for="username">Username</label>
+                <label for="username">Username <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="text" id="username" name="username" autocomplete="username"
                        value="{{ username or '' }}" required autocapitalize="none"
                        spellcheck="false" maxlength="32">
             </div>
 
             <div class="field">
-                <label for="password">Password</label>
+                <label for="password">Password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="password" name="password"
                        autocomplete="current-password" required maxlength="128">
             </div>
 
-            <button type="submit" class="btn btn-secondary btn-block">Sign in with password</button>
+            <div class="form-actions"><button type="submit" class="btn btn-secondary btn-block">Sign in with password</button></div>
         </form>
 
         <div class="auth-foot">

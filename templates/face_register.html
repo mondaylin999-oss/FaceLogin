@@ -53,6 +53,7 @@
             <label for="biometric-consent">
                 <input type="checkbox" id="biometric-consent" required>
                 I agree to store face measurements for optional face sign-in.
+                <span class="required-indicator" aria-hidden="true">Required</span>
             </label>
             <p class="text-small">You may withdraw by deleting your face data in Profile.
                 {% if config.STORE_FACE_IMAGES %}This installation also stores face crops under its configured retention policy.{% endif %}
@@ -77,7 +78,7 @@
                 The server still checks each capture; similar-looking frames are not proof of duplicate biometric samples.</p>
         </section>
 
-        <div class="btn-row mt-4">
+        <div class="form-actions">
             <button type="button" class="btn btn-primary btn-lg" id="btn-start">Start camera</button>
             <button type="button" class="btn btn-primary btn-lg" id="btn-capture" hidden>Capture</button>
             <button type="button" class="btn btn-secondary btn-lg" id="btn-finish" disabled>

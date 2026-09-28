@@ -139,6 +139,44 @@ def register(page):
     page.wait_for_url("**/face/register")
 
 
+def test_standard_form_validation_focus_and_reset(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/register")
+    page.get_by_role("button", name="Create account and continue").click()
+    expect(page.locator("#username")).to_be_focused()
+    expect(page.locator("#username-error")).to_have_text("This field is required.")
+    expect(page.locator("#username")).to_have_attribute("aria-invalid", "true")
+    page.locator("#username").fill("form-user")
+    expect(page.locator("#username")).not_to_have_attribute("aria-invalid", "true")
+    expect(page.locator("#username")).to_have_attribute(
+        "aria-describedby", "username-hint"
+    )
+    page.locator("#password").fill("short123")
+    page.get_by_role("button", name="Create account and continue").click()
+    expect(page.locator("#password-error")).to_have_text("Use at least 10 characters.")
+    page.locator("#password").fill(PASSWORD)
+    page.locator("#confirm_password").fill("differentpass")
+    page.get_by_role("button", name="Create account and continue").click()
+    expect(page.locator("#confirm_password-error")).to_have_text(
+        "Passwords do not match."
+    )
+    expect(page.locator("#confirm_password")).to_be_focused()
+    page.locator("#confirm_password").fill(PASSWORD)
+    page.locator("#confirm_password").press("Enter")
+    page.wait_for_url("**/face/register")
+
+    page.goto("/privacy")
+    page.locator("#export-password").fill(PASSWORD)
+    page.get_by_role("button", name="Cancel").click()
+    expect(page.locator("#export-password")).to_be_empty()
+    page.goto("/profile")
+    page.locator("#current_password").fill(PASSWORD)
+    page.locator('form[action="/profile/password"] button[type="reset"]').click()
+    expect(page.locator("#current_password")).to_be_empty()
+
+
 def test_enrollment_consent_precedes_camera_permission(browser_page):
     from playwright.sync_api import expect
 

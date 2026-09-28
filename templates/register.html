@@ -13,11 +13,11 @@
 
         {% include "_flashes.html" %}
 
-        <form method="post" action="{{ url_for('auth.register') }}" novalidate>
+        <form method="post" action="{{ url_for('auth.register') }}" data-standard-form novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <div class="field">
-                <label for="username">Username</label>
+                <label for="username">Username <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="text" id="username" name="username" autocomplete="username"
                        value="{{ username or '' }}" required autocapitalize="none"
                        spellcheck="false" minlength="3" maxlength="32"
@@ -28,31 +28,34 @@
             </div>
 
             <div class="field">
-                <label for="password">Password</label>
+                <label for="password">Password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="password" name="password"
-                       autocomplete="new-password" required minlength="8" maxlength="128"
+                       autocomplete="new-password" required minlength="10" maxlength="128"
                        aria-describedby="password-hint">
                 <p class="hint" id="password-hint">
-                    At least 8 characters, mixing letters with a number or a symbol.
+                    At least 10 characters. Choose a unique password that is not common or breached.
                     You will need this if face sign-in ever fails.
                 </p>
             </div>
 
             <div class="field">
-                <label for="confirm_password">Confirm password</label>
+                <label for="confirm_password">Confirm password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="confirm_password" name="confirm_password"
-                       autocomplete="new-password" required minlength="8" maxlength="128">
+                       autocomplete="new-password" required minlength="10" maxlength="128">
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block btn-lg">
-                Create account and continue
-            </button>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-block btn-lg">Create account and continue</button>
+                <a class="btn btn-ghost" href="{{ url_for('auth.login') }}">Cancel</a>
+            </div>
         </form>
 
         <div class="privacy-note">
             <strong>About your face data.</strong> On the next screen we take a few
-            camera snapshots and convert each one into a list of numbers. Only those
-            numbers are saved — the photos are discarded. You can delete your face
+            camera snapshots and convert each one into a list of numbers.
+            {% if config.STORE_FACE_IMAGES %}This installation also stores cropped face photos for audit purposes under its configured retention policy.
+            {% else %}The photos are discarded after processing.{% endif %}
+            You can delete your face
             data at any time from your profile.
             <a href="{{ url_for('dashboard.privacy') }}">Read the full privacy note</a>.
         </div>

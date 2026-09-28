@@ -114,11 +114,11 @@
                         undone. You will still be able to sign in with your password.
                     </p>
                     <div class="field">
-                        <label for="delete-password">Your password</label>
+                        <label for="delete-password">Your password <span class="required-indicator" aria-hidden="true">Required</span></label>
                         <input type="password" id="delete-password" autocomplete="current-password"
                                maxlength="128" required>
                     </div>
-                    <div class="btn-row">
+                    <div class="form-actions">
                         <button type="submit" class="btn btn-danger">Yes, delete my face data</button>
                         <button type="button" class="btn btn-ghost" id="btn-delete-cancel">Cancel</button>
                     </div>
@@ -186,28 +186,31 @@
 <!-- -------------------------------------------------------------------- -->
 <div class="card mt-4">
     <div class="card-head"><h2>Change password</h2></div>
-    <form method="post" action="{{ url_for('dashboard.change_password') }}" novalidate>
+    <form method="post" action="{{ url_for('dashboard.change_password') }}" data-standard-form novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="grid grid-3">
             <div class="field">
-                <label for="current_password">Current password</label>
+                <label for="current_password">Current password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="current_password" name="current_password"
                        autocomplete="current-password" required maxlength="128">
             </div>
             <div class="field">
-                <label for="new_password">New password</label>
+                <label for="new_password">New password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="new_password" name="new_password"
-                       autocomplete="new-password" required minlength="8" maxlength="128"
+                       autocomplete="new-password" required minlength="10" maxlength="128"
                        aria-describedby="new-password-hint">
-                <p class="hint" id="new-password-hint">At least 8 characters, letters plus a number or symbol.</p>
+                <p class="hint" id="new-password-hint">At least 10 characters. Choose a unique password that is not common or breached.</p>
             </div>
             <div class="field">
-                <label for="confirm_password">Confirm new password</label>
+                <label for="confirm_password">Confirm new password <span class="required-indicator" aria-hidden="true">Required</span></label>
                 <input type="password" id="confirm_password" name="confirm_password"
-                       autocomplete="new-password" required minlength="8" maxlength="128">
+                       autocomplete="new-password" required minlength="10" maxlength="128">
             </div>
         </div>
-        <button type="submit" class="btn btn-primary">Change password</button>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Change password</button>
+            <button type="reset" class="btn btn-ghost">Cancel</button>
+        </div>
     </form>
 </div>
 

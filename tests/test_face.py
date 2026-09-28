@@ -114,7 +114,7 @@ def test_enrolment_stores_samples_and_activates_them(
 
 def test_samples_are_staged_until_completion(client, logged_in, detector):
     user = logged_in("alice", PASSWORD)
-    client.post("/api/face/register/start")
+    client.post("/api/face/register/start", json={"biometric_consent": True})
     detector.push([FakeFace(make_embedding(10), centered_bbox())])
     client.post("/api/face/register", json={"image": make_frame()})
 
@@ -125,7 +125,7 @@ def test_samples_are_staged_until_completion(client, logged_in, detector):
 
 def test_cannot_finish_with_too_few_samples(client, logged_in, detector):
     logged_in("alice", PASSWORD)
-    client.post("/api/face/register/start")
+    client.post("/api/face/register/start", json={"biometric_consent": True})
     detector.push([FakeFace(make_embedding(10), centered_bbox())])
     client.post("/api/face/register", json={"image": make_frame()})
 
@@ -136,7 +136,7 @@ def test_cannot_finish_with_too_few_samples(client, logged_in, detector):
 
 def test_a_different_person_mid_enrolment_is_rejected(client, logged_in, detector):
     logged_in("alice", PASSWORD)
-    client.post("/api/face/register/start")
+    client.post("/api/face/register/start", json={"biometric_consent": True})
 
     detector.push([FakeFace(make_embedding(10), centered_bbox())])
     assert (
@@ -162,7 +162,7 @@ def test_a_face_already_owned_by_another_account_is_rejected(
     client.post("/logout")
 
     client.post("/login", data={"username": "bob", "password": PASSWORD})
-    client.post("/api/face/register/start")
+    client.post("/api/face/register/start", json={"biometric_consent": True})
     detector.push([FakeFace(alice_face, centered_bbox())])
     response = client.post("/api/face/register", json={"image": make_frame()})
     assert response.status_code == 400
@@ -178,7 +178,12 @@ def test_reregistration_keeps_the_old_profile_until_the_new_one_is_saved(
         row.id for row in FaceData.query.filter_by(user_id=user.id, is_active=True)
     }
 
-    assert client.post("/api/face/reregister").status_code == 200
+    assert (
+        client.post(
+            "/api/face/reregister", json={"biometric_consent": True}
+        ).status_code
+        == 200
+    )
     detector.push([FakeFace(make_embedding(20), centered_bbox())])
     client.post("/api/face/register", json={"image": make_frame()})
 
@@ -543,7 +548,7 @@ def test_face_enrollment_creates_a_security_event(client, logged_in, detector, e
     enrol(make_embedding(10))
 
     event = SecurityEvent.query.filter_by(user_id=1, event_type="face_enrolled").one()
-    assert event.details == "face_enrollment"
+    assert event.details == "explicit_consent_v1"
 
 
 def test_password_sign_in_still_works_after_face_deletion(

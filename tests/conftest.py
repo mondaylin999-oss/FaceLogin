@@ -322,7 +322,12 @@ def enrol(client, detector, app):
 
     def _enrol(embedding, samples: int | None = None):
         count = samples or int(app.config["MAX_FACE_SAMPLES"])
-        assert client.post("/api/face/register/start").status_code == 200
+        assert (
+            client.post(
+                "/api/face/register/start", json={"biometric_consent": True}
+            ).status_code
+            == 200
+        )
         for i in range(count):
             detector.push(
                 [FakeFace(nudge(embedding, 0.05, seed=100 + i), centered_bbox())]

@@ -97,7 +97,14 @@ def face_register():
 @login_required
 def api_register_start():
     """Discard any half-finished run and begin a new one."""
+    if _json_body().get("biometric_consent") is not True:
+        return fail(
+            "Confirm biometric storage before starting.",
+            code="consent_required",
+            status=400,
+        )
     state = identity_service.start_enrollment(current_user)
+    session["face_enrollment_consent"] = True
     return ok("Ready to capture.", progress=state.to_dict())
 
 
@@ -140,14 +147,21 @@ def api_register_sample():
 @login_required
 def api_register_complete():
     """Swap the staged samples in for the previous ones."""
+    if session.get("face_enrollment_consent") is not True:
+        return fail(
+            "Start enrollment with biometric consent first.",
+            code="consent_required",
+            status=400,
+        )
     try:
         count = identity_service.finalise_enrollment(current_user)
     except FaceError as exc:
         return fail(exc.message, code=exc.code, status=400)
 
     user = current_user._get_current_object()
+    session.pop("face_enrollment_consent", None)
     session_service.rotate_authenticated_session(user, "face_enrollment")
-    record_security_event(user, "face_enrolled", details="face_enrollment")
+    record_security_event(user, "face_enrolled", details="explicit_consent_v1")
     logger.info("Face enrolment finalised for user_id=%s", user.id)
     return ok(
         f"Face registration complete. {count} samples saved.",
@@ -161,6 +175,7 @@ def api_register_complete():
 def api_register_cancel():
     """Throw away a run the user abandoned."""
     removed = identity_service.cancel_enrollment(current_user)
+    session.pop("face_enrollment_consent", None)
     return ok("Capture cancelled.", removed=removed)
 
 
@@ -174,7 +189,14 @@ def api_reregister():
     samples are **not** deleted here -- they keep working until the new set is
     finalised.
     """
+    if _json_body().get("biometric_consent") is not True:
+        return fail(
+            "Confirm biometric storage before starting.",
+            code="consent_required",
+            status=400,
+        )
     state = identity_service.start_enrollment(current_user)
+    session["face_enrollment_consent"] = True
     logger.info("Face re-registration started for user_id=%s", current_user.id)
     return ok(
         "Ready to capture a new face profile.",
@@ -205,6 +227,7 @@ def api_delete_face():
         )
 
     removed = identity_service.delete_face_data(current_user)
+    session.pop("face_enrollment_consent", None)
     if removed == 0:
         return ok("There was no face data to delete.", removed=0)
     record_security_event(current_user, "face_deleted", details="face_deleted")

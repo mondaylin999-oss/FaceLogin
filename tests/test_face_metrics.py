@@ -46,7 +46,7 @@ def test_quality_failures_count_once(app, client, monkeypatch, code):
 
 def test_enrollment_quality_and_latency(app, client, logged_in, detector):
     logged_in()
-    client.post("/api/face/register/start")
+    client.post("/api/face/register/start", json={"biometric_consent": True})
     detector.set_default([])
     assert (
         client.post("/api/face/register", json={"image": make_frame()}).status_code

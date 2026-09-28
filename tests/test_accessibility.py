@@ -83,6 +83,7 @@ def test_authenticated_dashboard_profile_history_and_error_pages(
     scan(
         page, browser_app, failures
     )  # Initial face enrollment, before camera activation.
+    page.locator("#biometric-consent").check()
     page.locator("#btn-start").click()
     expect(page.locator("#btn-capture")).to_be_visible()
     scan(page, browser_app, failures)  # Active camera controls/status.

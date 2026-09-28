@@ -7,6 +7,42 @@
     <p>Plain answers to what FaceLogin collects, why, and how to get rid of it.</p>
 </div>
 
+{% if current_user.is_authenticated %}
+<section class="card" aria-labelledby="my-privacy-title">
+    <h2 id="my-privacy-title">Your privacy controls</h2>
+    <dl class="dl">
+        <dt>Face-storage consent</dt>
+        <dd>{% if consent_at %}Recorded when you last enrolled on {{ consent_at }}.
+            {% elif face_details|selectattr('is_active')|list %}A face profile exists, but this installation has no explicit consent record for it.
+            {% else %}No active face profile or current consent record.{% endif %}</dd>
+        <dt>Stored biometric metadata</dt>
+        <dd>{{ face_details|selectattr('is_active')|list|length }} active sample(s);
+            {{ face_details|rejectattr('is_active')|list|length }} staged sample(s).
+            {% if face_details %}Model: {{ face_details[0].model }}; dimension: {{ face_details[0].dimensions }}.
+            The underlying measurements and crops are never shown or exported.{% endif %}</dd>
+        <dt>Face crop retention</dt>
+        <dd>{% if store_images %}{% if retention_days > 0 %}Eligible for deletion after {{ retention_days }} days when the operator runs the cleanup command.
+            {% else %}No automatic age limit is configured.{% endif %}
+            {% else %}Face crops are not stored by this installation.{% endif %}
+            This is an installation-wide operator setting, not a per-account preference.</dd>
+        <dt>Face measurement retention</dt>
+        <dd>No automatic expiry is configured. Measurements remain until you delete your face data
+            or account; backup copies follow the operator's separate retention policy.</dd>
+    </dl>
+    <p>To withdraw face-storage consent, <a href="{{ url_for('dashboard.profile') }}#face-profile">delete your face data</a>.
+        Password and registered-passkey sign-in remain available. Backups may retain deleted data until their operator-defined expiry.</p>
+    <form method="post" action="{{ url_for('dashboard.export_privacy_data') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="export-password">Confirm your password to export account data</label>
+            <input id="export-password" name="password" type="password" autocomplete="current-password" required maxlength="128"></div>
+        <button class="btn btn-secondary" type="submit">Download my data (JSON)</button>
+    </form>
+    <p class="text-small">The download includes your account details, face sample metadata,
+        passkey labels and login history (including recorded IP and browser details). It excludes
+        passwords, passkey secrets, face measurements and face crops. Keep the file private.</p>
+</section>
+{% endif %}
+
 <div class="card">
     <h2>What is stored</h2>
     <dl class="dl">
@@ -30,8 +66,9 @@
                 <br><br>
                 <span class="badge badge-warn">This installation also keeps face crops</span>
                 The administrator has enabled audit images. Cropped photos of your face are
-                kept outside any public folder, under random file names, and are deleted
-                automatically after {{ retention_days }} days.
+                kept outside any public folder, under random file names.
+                {% if retention_days > 0 %}They become eligible for removal after {{ retention_days }} days, but the operator must schedule and run the cleanup command. Ask the operator whether it is scheduled.
+                {% else %}No automatic age limit is configured; ask the operator about deletion.{% endif %}
             {% else %}
                 <br><br>
                 The camera frames themselves are processed in memory and discarded

@@ -49,6 +49,16 @@
         <p class="status-line" id="capture-status" role="status" aria-live="polite"></p>
         {% include "_camera_help.html" %}
 
+        <div class="field mt-4">
+            <label for="biometric-consent">
+                <input type="checkbox" id="biometric-consent" required>
+                I agree to store face measurements for optional face sign-in.
+            </label>
+            <p class="text-small">You may withdraw by deleting your face data in Profile.
+                {% if config.STORE_FACE_IMAGES %}This installation also stores face crops under its configured retention policy.{% endif %}
+                <a href="{{ url_for('dashboard.privacy') }}">Review privacy details</a>.</p>
+        </div>
+
         <section class="card mt-4" id="enrollment-guidance" aria-labelledby="guidance-title"
                  data-min-ratio="{{ config.FACE_MIN_RATIO }}" data-max-ratio="{{ config.FACE_MAX_RATIO }}">
             <h2 id="guidance-title">Capture guidance</h2>

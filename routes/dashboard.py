@@ -8,6 +8,7 @@ account's history (requirement 20).
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -16,13 +17,16 @@ from flask import (
     Blueprint,
     current_app,
     flash,
+    make_response,
     redirect,
     render_template,
     request,
+    Response,
     url_for,
 )
 from flask_login import current_user, login_required
 
+from extensions import limiter
 from services import auth_service, login_service, session_service
 
 logger = logging.getLogger(__name__)
@@ -229,9 +233,100 @@ def change_password():
 @bp.route("/privacy")
 def privacy():
     """What is stored, why, and how to delete it. Readable without an account."""
-    return render_template(
-        "privacy.html",
-        store_images=bool(current_app.config["STORE_FACE_IMAGES"]),
-        retention_days=int(current_app.config["FACE_IMAGE_RETENTION_DAYS"]),
-        model=current_app.config["INSIGHTFACE_MODEL"],
+    consent_at = None
+    face_details = []
+    if current_user.is_authenticated:
+        face_details = [face.to_safe_dict() for face in current_user.faces]
+        if current_user.has_face:
+            consent_at = _face_consent_at(current_user.id)
+    response = make_response(
+        render_template(
+            "privacy.html",
+            face_details=face_details,
+            consent_at=consent_at,
+            store_images=bool(current_app.config["STORE_FACE_IMAGES"]),
+            retention_days=int(current_app.config["FACE_IMAGE_RETENTION_DAYS"]),
+            model=current_app.config["INSIGHTFACE_MODEL"],
+        )
     )
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    return response
+
+
+def _face_consent_at(user_id: int) -> str | None:
+    from models.security_event import SecurityEvent
+
+    consent = (
+        SecurityEvent.query.filter_by(
+            user_id=user_id, event_type="face_enrolled", details="explicit_consent_v1"
+        )
+        .order_by(SecurityEvent.created_at.desc())
+        .first()
+    )
+    deletion = (
+        SecurityEvent.query.filter_by(user_id=user_id, event_type="face_deleted")
+        .order_by(SecurityEvent.created_at.desc())
+        .first()
+    )
+    if consent and (not deletion or consent.created_at > deletion.created_at):
+        return consent.created_at.isoformat()
+    return None
+
+
+@bp.post("/privacy/export")
+@login_required
+@limiter.limit("5 per minute")
+def export_privacy_data():
+    """Download account-scoped metadata after password confirmation; never raw biometrics."""
+    from models.login_log import LoginLog
+
+    if not current_user.check_password(request.form.get("password", "")):
+        flash("Your password is incorrect; nothing was exported.", "error")
+        return redirect(url_for("dashboard.privacy"))
+    payload = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {
+            "username": current_user.username,
+            "created_at": current_user.created_at.isoformat(),
+        },
+        "face_samples": [face.to_safe_dict() for face in current_user.faces],
+        "face_consent_recorded_at": (
+            _face_consent_at(current_user.id) if current_user.has_face else None
+        ),
+        "retention": {
+            "face_measurements": "Until user deletion or account deletion; backups follow operator policy",
+            "face_crops_stored": bool(current_app.config["STORE_FACE_IMAGES"]),
+            "face_crop_retention_days": (
+                int(current_app.config["FACE_IMAGE_RETENTION_DAYS"])
+                if current_app.config["STORE_FACE_IMAGES"]
+                else None
+            ),
+            "face_crop_purge_requires_operator_schedule": bool(
+                current_app.config["STORE_FACE_IMAGES"]
+            ),
+        },
+        "passkeys": [key.to_safe_dict() for key in current_user.passkeys],
+        "login_history": [
+            {
+                "time": row.login_time.isoformat(),
+                "method": row.login_method,
+                "success": row.success,
+                "ip_address": row.ip_address,
+                "user_agent": row.user_agent,
+            }
+            for row in LoginLog.query.filter_by(user_id=current_user.id)
+            .order_by(LoginLog.login_time.desc(), LoginLog.id.desc())
+            .all()
+        ],
+        "note": "Biometric embeddings and face crops are intentionally excluded.",
+    }
+    response = Response(
+        json.dumps(payload, ensure_ascii=False, indent=2),
+        mimetype="application/json",
+    )
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="facelogin-data.json"'
+    )
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response

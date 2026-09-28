@@ -1,5 +1,6 @@
 """Real Chromium/UI/network/database with synthetic camera and detector only."""
 
+import json
 import threading
 from types import SimpleNamespace
 
@@ -138,6 +139,29 @@ def register(page):
     page.wait_for_url("**/face/register")
 
 
+def test_enrollment_consent_precedes_camera_permission(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    page.evaluate("""() => {
+        window.cameraRequests = 0;
+        navigator.mediaDevices.getUserMedia = () => {
+            window.cameraRequests++;
+            return Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+        };
+    }""")
+    page.locator("#btn-start").click()
+    expect(page.locator("#capture-status")).to_contain_text("Confirm biometric storage")
+    assert page.evaluate("window.cameraRequests") == 0
+    page.locator("#biometric-consent").check()
+    page.locator("#btn-start").click()
+    expect(page.locator("#capture-status")).to_contain_text(
+        "Camera permission was blocked"
+    )
+    assert page.evaluate("window.cameraRequests") == 1
+
+
 def test_local_enrollment_guidance_is_advisory_and_does_not_upload(browser_page):
     from playwright.sync_api import expect
 
@@ -152,6 +176,7 @@ def test_local_enrollment_guidance_is_advisory_and_does_not_upload(browser_page)
             else None
         ),
     )
+    page.locator("#biometric-consent").check()
     page.locator("#btn-start").click()
     expect(page.locator('[data-guidance="lighting"]')).not_to_contain_text(
         "Start the camera"
@@ -225,6 +250,7 @@ def test_guidance_failure_never_blocks_capture(browser_page):
         "window.FaceDetector = class { detect() { return Promise.reject(new Error('private-detector-detail')); } }"
     )
     register(page)
+    page.locator("#biometric-consent").check()
     page.locator("#btn-start").click()
     expect(page.locator('[data-guidance="distance"]')).to_contain_text(
         "Not measured locally"
@@ -351,9 +377,12 @@ def test_liveness_progress_current_completed_and_waiting(browser_app, browser_pa
 
     failures = []
     for scheme in ("light", "dark"):
-        page.emulate_media(color_scheme=scheme)
+        page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
+        # Let Chromium commit the media change before axe reads computed colors.
+        page.wait_for_timeout(300)
         scan(page, browser_app, failures)
-    assert failures == [], failures
+    if failures:
+        pytest.fail(json.dumps(failures, indent=2), pytrace=False)
     page.locator("#btn-stop").click()
     expect(page.locator("#scan-countdown")).to_be_hidden()
     expect(page.locator("#liveness-summary")).to_contain_text("Camera stopped")
@@ -435,6 +464,8 @@ def test_camera_denial_has_recovery_not_identity_failure(browser_page, enrollmen
         """() => { navigator.mediaDevices.getUserMedia = () =>
             Promise.reject(new DOMException('private-camera-detail', 'NotAllowedError')); }"""
     )
+    if enrollment:
+        page.locator("#biometric-consent").check()
     page.locator("#btn-start" if enrollment else "#btn-scan").click()
     status = page.locator("#capture-status" if enrollment else "#scan-status")
     expect(status).to_contain_text("Allow camera access for this site")
@@ -489,6 +520,7 @@ def test_enrollment_service_failure_releases_camera(browser_page, code):
 
     page = browser_page
     register(page)
+    page.locator("#biometric-consent").check()
     page.locator("#btn-start").click()
     expect(page.locator("#btn-capture")).to_be_visible()
     page.evaluate(
@@ -521,6 +553,7 @@ def test_registration_password_camera_face_login_deletion_and_logout(
     page.locator('form[action="/login"] button[type="submit"]').click()
     page.wait_for_url("**/dashboard")
     page.goto("/face/register")
+    page.locator("#biometric-consent").check()
     page.locator("#btn-start").click()
     expect(page.locator("#btn-capture")).to_be_visible()
     assert page.locator("#camera").evaluate("video => video.videoWidth > 0")

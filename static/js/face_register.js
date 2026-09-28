@@ -29,6 +29,7 @@
     var captureBtn  = document.getElementById("btn-capture");
     var finishBtn   = document.getElementById("btn-finish");
     var cancelBtn   = document.getElementById("btn-cancel");
+    var consent     = document.getElementById("biometric-consent");
 
     var camera = new window.CameraController(video);
     var guidance = new window.EnrollmentGuidance.Controller(video, document.getElementById("enrollment-guidance"));
@@ -82,10 +83,15 @@
 
     /* ---- Start ------------------------------------------------------- */
     startBtn.addEventListener("click", function () {
+        if (!consent.checked) {
+            consent.focus();
+            api.setStatus(status, "Confirm biometric storage before starting the camera.", "err");
+            return;
+        }
         api.setBusy(startBtn, true, "Starting camera…");
         camera.start()
             .then(function () {
-                return api.postJSON(root.getAttribute("data-start-url"), {});
+                return api.postJSON(root.getAttribute("data-start-url"), { biometric_consent: true });
             })
             .then(function (result) {
                 api.setBusy(startBtn, false);

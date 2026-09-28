@@ -104,3 +104,6 @@ vulnerability, outdated and scanner-failure decisions; live scans remain separat
 
 [Camera permission recovery](camera-permissions.md) documents safe browser hints,
 simulated error states, preflight checks and cleanup after a late permission grant.
+
+[Privacy controls](privacy-controls.md) cover explicit face-storage consent,
+account-only metadata export, retention disclosure and their test limits.

@@ -167,7 +167,12 @@ def image_endpoint(request, app, client, detector, logged_in):
     if path.endswith("register"):
         logged_in("image-fuzz")
         with app.app_context():
-            assert client.post("/api/face/register/start").status_code == 200
+            assert (
+                client.post(
+                    "/api/face/register/start", json={"biometric_consent": True}
+                ).status_code
+                == 200
+            )
     detector.set_default([])
     return path, app, client, detector
 

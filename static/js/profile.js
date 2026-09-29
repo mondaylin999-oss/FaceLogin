@@ -23,14 +23,17 @@
     deleteBtn.addEventListener("click", function () {
         form.hidden = false;
         deleteBtn.hidden = true;
+        deleteBtn.setAttribute("aria-expanded", "true");
         password.focus();
     });
 
     cancelBtn.addEventListener("click", function () {
         form.hidden = true;
         deleteBtn.hidden = false;
+        deleteBtn.setAttribute("aria-expanded", "false");
         password.value = "";
         api.setStatus(status, "Your face data is stored securely and can be deleted at any time.", "");
+        deleteBtn.focus();
     });
 
     form.addEventListener("submit", function (event) {
@@ -52,7 +55,8 @@
                 api.setBusy(submit, false);
 
                 if (!result.ok) {
-                    api.setStatus(status, result.data.message, "err");
+                    api.setStatus(status, api.errorMessage(result), "err");
+                    password.focus();
                     return;
                 }
                 api.setStatus(status, result.data.message, "ok");

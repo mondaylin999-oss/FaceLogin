@@ -50,6 +50,30 @@ def scan(page, app, failures):
         failures.append({"page": page.url, "violations": result["violations"]})
 
 
+def test_skip_link_focus_landmarks_and_reduced_motion(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.emulate_media(reduced_motion="reduce")
+    page.goto("/login")
+    expect(page.get_by_role("main")).to_have_count(1)
+    expect(page.get_by_role("navigation", name="Main")).to_have_count(1)
+    page.keyboard.press("Tab")
+    expect(page.get_by_role("link", name="Skip to main content")).to_be_focused()
+    ring = page.get_by_role("link", name="Skip to main content").evaluate(
+        "node => getComputedStyle(node).outlineWidth"
+    )
+    assert float(ring.replace("px", "")) >= 3
+    page.keyboard.press("Enter")
+    expect(page.locator("#main")).to_be_focused()
+    duration = page.locator(".btn-primary").first.evaluate(
+        "node => getComputedStyle(node).transitionDuration"
+    )
+    assert all(
+        float(item.strip().replace("s", "")) < 0.01 for item in duration.split(",")
+    )
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 def test_public_authentication_privacy_and_error_pages(
     browser_app, browser_page, scheme
@@ -59,6 +83,7 @@ def test_public_authentication_privacy_and_error_pages(
     page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
     for path, status in [
         ("/login", 200),
+        ("/password-login", 200),
         ("/register", 200),
         ("/face/login", 200),
         ("/privacy", 200),
@@ -107,5 +132,11 @@ def test_authenticated_dashboard_profile_history_and_error_pages(
     page.goto("/profile")
     page.locator("#btn-delete-face").click()
     expect(page.locator("#delete-face-form")).to_be_visible()
+    expect(page.locator("#btn-delete-face")).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#delete-password")).to_be_focused()
+    page.locator("#btn-delete-cancel").click()
+    expect(page.locator("#btn-delete-face")).to_be_focused()
+    expect(page.locator("#btn-delete-face")).to_have_attribute("aria-expanded", "false")
+    page.locator("#btn-delete-face").click()
     scan(page, browser_app, failures)
     assert failures == [], f"Accessibility violations: {failures}"

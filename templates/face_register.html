@@ -15,7 +15,7 @@
          data-exit-url="{{ url_for('dashboard.dashboard') }}">
 
         <div class="auth-head">
-            <div class="auth-logo" aria-hidden="true">◉</div>
+            <div class="auth-logo" aria-hidden="true"></div>
             {% if is_reregistration %}
                 <h1>Update your face profile</h1>
                 <p>Your current face profile keeps working until you save the new one.</p>
@@ -28,8 +28,7 @@
         {% include "_flashes.html" %}
 
         <div class="camera-stage" id="camera-stage" data-state="">
-            <video id="camera" playsinline muted
-                   aria-label="Live camera preview"></video>
+            <video id="camera" playsinline muted aria-hidden="true"></video>
             <div class="camera-guide" aria-hidden="true"></div>
             <div class="camera-overlay" id="camera-overlay">
                 <div>

@@ -11,6 +11,7 @@ from app import create_app
 from extensions import db
 from models.face_data import FaceData
 from models.login_log import LoginLog
+from models.passkey_credential import PasskeyCredential
 from models.session_record import SessionRecord
 from models.user import User
 from services import face_index, face_service
@@ -175,6 +176,59 @@ def test_standard_form_validation_focus_and_reset(browser_page):
     page.locator("#current_password").fill(PASSWORD)
     page.locator('form[action="/profile/password"] button[type="reset"]').click()
     expect(page.locator("#current_password")).to_be_empty()
+
+
+def test_passkey_delete_confirmation_is_inline_and_restores_focus(
+    browser_app, browser_page
+):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    with browser_app.app.app_context():
+        user = User.query.one()
+        db.session.add(
+            PasskeyCredential(
+                user_id=user.id,
+                credential_id=b"accessibility-fixture",
+                public_key=b"synthetic-public-key",
+                rp_id="127.0.0.1",
+                name="Test phone",
+            )
+        )
+        db.session.commit()
+    dialogs = []
+    page.on("dialog", lambda dialog: dialogs.append(dialog.type))
+    page.goto("/profile")
+    button = page.get_by_role("button", name="Delete passkey Test phone")
+    button.click()
+    expect(button).to_have_attribute("aria-expanded", "true")
+    password = page.locator('[id^="passkey-password-"]')
+    expect(password).to_be_focused()
+    from tests.test_accessibility import scan
+
+    failures = []
+    scan(page, browser_app, failures)
+    assert failures == [], failures
+    password.press("Escape")
+    expect(button).to_be_focused()
+    expect(button).to_have_attribute("aria-expanded", "false")
+    button.click()
+    password.fill("wrong-password")
+    with page.expect_response("**/api/passkey/*/delete") as rejected:
+        page.get_by_role("button", name="Delete this passkey").click()
+    assert rejected.value.status == 401
+    expect(page.locator("[data-passkey-delete-status]")).to_contain_text("incorrect")
+    expect(password).to_be_focused()
+    page.locator("[data-passkey-cancel]").click()
+    expect(button).to_be_focused()
+    assert dialogs == []
+    button.click()
+    password.fill(PASSWORD)
+    with page.expect_response("**/api/passkey/*/delete") as deleted:
+        page.get_by_role("button", name="Delete this passkey").click()
+    assert deleted.value.status == 200
+    expect(button).to_have_count(0)
 
 
 def test_enrollment_consent_precedes_camera_permission(browser_page):

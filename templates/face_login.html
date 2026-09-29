@@ -11,7 +11,7 @@
          data-fallback-url="{{ url_for('auth.password_fallback', reason='face') }}">
 
         <div class="auth-head">
-            <div class="auth-logo" aria-hidden="true">◉</div>
+            <div class="auth-logo" aria-hidden="true"></div>
             <h1>Sign in with your face</h1>
             <p>
                 {% if liveness_enabled %}
@@ -25,7 +25,7 @@
         {% include "_flashes.html" %}
 
         <div class="camera-stage" id="camera-stage" data-state="">
-            <video id="camera" playsinline muted aria-label="Live camera preview"></video>
+            <video id="camera" playsinline muted aria-hidden="true"></video>
             <div class="camera-guide" aria-hidden="true"></div>
 
             <p class="camera-instruction" id="camera-instruction" hidden>Look at the camera.<span

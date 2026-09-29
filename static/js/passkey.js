@@ -142,15 +142,53 @@
             });
         }
 
-        Array.prototype.forEach.call(document.querySelectorAll("[data-passkey-delete-url]"), function (button) {
+        Array.prototype.forEach.call(document.querySelectorAll("[data-passkey-open]"), function (button) {
+            var row = document.getElementById(button.dataset.passkeyOpen);
+            var form = row.querySelector("form");
+            var passwordInput = form.querySelector('input[type="password"]');
+            var submit = form.querySelector('button[type="submit"]');
+            var cancel = form.querySelector("[data-passkey-cancel]");
+            var localStatus = form.querySelector("[data-passkey-delete-status]");
+            function close() {
+                row.hidden = true;
+                button.setAttribute("aria-expanded", "false");
+                passwordInput.value = "";
+                localStatus.textContent = "";
+                localStatus.hidden = true;
+                button.focus();
+            }
             button.addEventListener("click", function () {
-                var password = window.prompt("Enter your current password to delete this passkey:");
-                if (!password) { return; }
-                api.setBusy(button, true, "Deleting…");
-                api.postJSON(button.dataset.passkeyDeleteUrl, { password: password }).then(function (result) {
+                row.hidden = false;
+                button.setAttribute("aria-expanded", "true");
+                passwordInput.focus();
+            });
+            cancel.addEventListener("click", close);
+            form.addEventListener("keydown", function (event) {
+                if (event.key === "Escape" && !cancel.disabled) {
+                    event.preventDefault();
+                    close();
+                }
+            });
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                if (!passwordInput.value) {
+                    localStatus.textContent = "Enter your current password to confirm.";
+                    localStatus.hidden = false;
+                    passwordInput.focus();
+                    return;
+                }
+                var password = passwordInput.value;
+                passwordInput.value = "";
+                localStatus.hidden = true;
+                api.setBusy(submit, true, "Deleting…");
+                cancel.disabled = true;
+                api.postJSON(form.dataset.passkeyDeleteUrl, { password: password }).then(function (result) {
                     if (!result.ok) {
-                        api.setBusy(button, false);
-                        api.setStatus(registerStatus, result.data.message, "err");
+                        api.setBusy(submit, false);
+                        cancel.disabled = false;
+                        localStatus.textContent = api.errorMessage(result);
+                        localStatus.hidden = false;
+                        passwordInput.focus();
                         return;
                     }
                     api.setStatus(registerStatus, result.data.message, "ok");

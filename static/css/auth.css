@@ -33,6 +33,20 @@
     color: #fff; font-size: 25px;
     box-shadow: 0 8px 20px color-mix(in srgb, var(--brand-600) 30%, transparent);
 }
+.auth-logo::before {
+    content: "";
+    width: 23px; height: 23px;
+    border: 4px solid #fff;
+    border-radius: 50%;
+    grid-area: 1 / 1;
+}
+.auth-logo::after {
+    content: "";
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: #fff;
+    grid-area: 1 / 1;
+}
 .auth-foot {
     margin-top: var(--s5);
     padding-top: var(--s4);

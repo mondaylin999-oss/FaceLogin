@@ -110,3 +110,6 @@ account-only metadata export, retention disclosure and their test limits.
 
 [Standard forms](standard-forms.md) cover shared validation, required cues,
 keyboard focus, action placement and the server-side fallback.
+
+[Accessibility audit](accessibility-audit.md) covers landmarks, focus recovery,
+inline confirmations, reduced motion, contrast and remaining manual checks.

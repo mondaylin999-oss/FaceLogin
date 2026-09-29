@@ -94,7 +94,8 @@
                 {% if face_registered %}Re-register my face{% else %}Register my face{% endif %}
             </a>
             {% if face_registered %}
-                <button type="button" class="btn btn-danger" id="btn-delete-face">
+                <button type="button" class="btn btn-danger" id="btn-delete-face"
+                        aria-controls="delete-face-form" aria-expanded="false">
                     Delete my face data
                 </button>
             {% endif %}
@@ -138,7 +139,7 @@
     </p>
 
     {% if passkeys %}
-        <div class="table-wrap mb-4">
+        <div class="table-wrap mb-4" tabindex="0" role="region" aria-label="Registered passkeys">
             <table>
                 <caption class="visually-hidden">Your registered passkeys</caption>
                 <thead><tr><th scope="col">Name</th><th scope="col">Added</th><th scope="col">Last used</th><th scope="col">Action</th></tr></thead>
@@ -149,10 +150,28 @@
                         <td><time data-iso="{{ passkey.created_at }}">{{ passkey.created_at }}</time></td>
                         <td>{% if passkey.last_used_at %}<time data-iso="{{ passkey.last_used_at }}">{{ passkey.last_used_at }}</time>{% else %}Never{% endif %}</td>
                         <td>
-                            <button type="button" class="btn btn-danger btn-sm"
-                                    data-passkey-delete-url="{{ url_for('passkey.delete_passkey', credential_id=passkey.id) }}">
+                            <button type="button" class="btn btn-danger btn-sm" id="passkey-open-{{ passkey.id }}"
+                                    data-passkey-open="passkey-confirm-{{ passkey.id }}"
+                                    aria-controls="passkey-confirm-{{ passkey.id }}" aria-expanded="false"
+                                    aria-label="Delete passkey {{ passkey.name }}">
                                 Delete
                             </button>
+                        </td>
+                    </tr>
+                    <tr id="passkey-confirm-{{ passkey.id }}" hidden>
+                        <td colspan="4">
+                            <form data-passkey-delete-url="{{ url_for('passkey.delete_passkey', credential_id=passkey.id) }}">
+                                <p>Delete passkey “{{ passkey.name }}”? Confirm with your account password.</p>
+                                <div class="field">
+                                    <label for="passkey-password-{{ passkey.id }}">Current password <span class="required-indicator" aria-hidden="true">Required</span></label>
+                                    <input id="passkey-password-{{ passkey.id }}" type="password" autocomplete="current-password" maxlength="128" required>
+                                </div>
+                                <p data-passkey-delete-status role="alert" hidden></p>
+                                <div class="form-actions">
+                                    <button type="submit" class="btn btn-danger">Delete this passkey</button>
+                                    <button type="button" class="btn btn-ghost" data-passkey-cancel>Cancel</button>
+                                </div>
+                            </form>
                         </td>
                     </tr>
                 {% endfor %}

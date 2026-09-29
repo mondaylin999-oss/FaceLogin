@@ -51,12 +51,19 @@
         </form>
 
         <div class="privacy-note">
+            {% if ui_language == 'my' %}
+            <strong>သင့်မျက်နှာဒေတာအကြောင်း။</strong> နောက်စာမျက်နှာတွင် ကင်မရာပုံအနည်းငယ် ဖမ်းယူပြီး ပုံတစ်ပုံစီကို ဂဏန်းစာရင်းအဖြစ် ပြောင်းပါမည်။
+            {% if config.STORE_FACE_IMAGES %}ဤစနစ်သည် စစ်ဆေးရေးအတွက် ဖြတ်တောက်ထားသော မျက်နှာပုံများကို သတ်မှတ်ထားသော ထိန်းသိမ်းကာလအတိုင်း သိမ်းသည်။
+            {% else %}လုပ်ဆောင်ပြီးနောက် ဓာတ်ပုံများကို ဖျက်သည်။{% endif %}
+            ကိုယ်ရေးအချက်အလက် စာမျက်နှာမှ သင့်မျက်နှာဒေတာကို အချိန်မရွေး ဖျက်နိုင်သည်။
+            {% else %}
             <strong>About your face data.</strong> On the next screen we take a few
             camera snapshots and convert each one into a list of numbers.
             {% if config.STORE_FACE_IMAGES %}This installation also stores cropped face photos for audit purposes under its configured retention policy.
             {% else %}The photos are discarded after processing.{% endif %}
             You can delete your face
             data at any time from your profile.
+            {% endif %}
             <a href="{{ url_for('dashboard.privacy') }}">Read the full privacy note</a>.
         </div>
 

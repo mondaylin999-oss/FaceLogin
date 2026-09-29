@@ -3,8 +3,16 @@
 
 {% block content %}
 <div class="page-head">
-    <h1>Welcome, {{ current_user.username }}</h1>
+    <h1>{% if ui_language == 'my' %}ကြိုဆိုပါသည်၊ {% else %}Welcome, {% endif %}<span translate="no">{{ current_user.username }}</span></h1>
     <p>
+        {% if ui_language == 'my' %}
+        သင်
+        {% if current_method == 'face' %}<span class="badge badge-face">မျက်နှာဖြင့်</span>
+        {% elif current_method == 'password' %}<span class="badge badge-password">စကားဝှက်ဖြင့်</span>
+        {% elif current_method == 'passkey' %}<span class="badge badge-passkey">Passkey ဖြင့်</span>
+        {% endif %} အောင်မြင်စွာ ဝင်ရောက်ခဲ့သည်
+        {% if recent_logins %}<time data-iso="{{ recent_logins[0].login_time.isoformat() }}">{{ recent_logins[0].login_time.strftime('%Y-%m-%d %H:%M') }} UTC</time> တွင်။{% endif %}
+        {% else %}
         You signed in
         {% if current_method == 'face' %}
             with <span class="badge badge-face">face recognition</span>
@@ -17,6 +25,7 @@
         {% endif %}
         {% if recent_logins %}
             at <time data-iso="{{ recent_logins[0].login_time.isoformat() }}">{{ recent_logins[0].login_time.strftime('%Y-%m-%d %H:%M') }} UTC</time>.
+        {% endif %}
         {% endif %}
     </p>
 </div>
@@ -71,7 +80,7 @@
         <div class="card-head"><h2>Account</h2></div>
         <dl class="dl">
             <dt>Username</dt>
-            <dd>{{ current_user.username }}</dd>
+            <dd><span translate="no">{{ current_user.username }}</span></dd>
 
             <dt>Account created</dt>
             <dd><time data-iso="{{ current_user.created_at.isoformat() }}">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time></dd>

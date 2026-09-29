@@ -49,9 +49,9 @@
                 <tbody>
                 {% for entry in entries %}
                     <tr>
-                        <td class="num">{{ entry.login_time.strftime('%Y-%m-%d') }}</td>
+                        <td class="num"><time data-iso="{{ entry.login_time.isoformat() }}" data-format="date">{{ entry.login_time.strftime('%Y-%m-%d') }} UTC</time></td>
                         <td class="num">
-                            <time data-iso="{{ entry.login_time.isoformat() }}">{{ entry.login_time.strftime('%H:%M:%S') }} UTC</time>
+                            <time data-iso="{{ entry.login_time.isoformat() }}" data-format="time">{{ entry.login_time.strftime('%H:%M:%S') }} UTC</time>
                         </td>
                         <td>
                             <span class="badge badge-{{ entry.login_method }}">

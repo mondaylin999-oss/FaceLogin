@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import Flask, current_app, g, render_template, request, session
+from flask import Flask, current_app, g, render_template, request
 from flask_login import current_user, logout_user
 from flask_wtf.csrf import CSRFError
 from sqlalchemy.exc import SQLAlchemyError
@@ -44,7 +44,9 @@ def register_request_hooks(app: Flask) -> None:
 
         if not session_service.validate_and_touch(current_user):
             logout_user()
-            session.clear()
+            from services.i18n import clear_session_preserving_language
+
+            clear_session_preserving_language()
 
     @app.after_request
     def _log_completed_request(response):

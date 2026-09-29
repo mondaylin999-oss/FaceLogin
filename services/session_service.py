@@ -237,7 +237,9 @@ def rotate_authenticated_session(
     db.session.add(record)
     db.session.commit()
 
-    session.clear()
+    from services.i18n import clear_session_preserving_language
+
+    clear_session_preserving_language()
     if not login_user(user, remember=False):  # defensive: callers already check this
         raise RuntimeError("Cannot establish a session for an inactive account.")
     session.permanent = True

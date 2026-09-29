@@ -116,3 +116,6 @@ inline confirmations, reduced motion, contrast and remaining manual checks.
 
 [Loading states](loading-states.md) cover form submission, history pagination,
 camera preparation and model-check progress with opt-in browser checks.
+
+[English–Myanmar support](i18n.md) covers the language selector, local catalog,
+safe backend and browser text translation, privacy wording and locale-aware dates.

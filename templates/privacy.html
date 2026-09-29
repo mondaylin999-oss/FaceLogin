@@ -12,19 +12,21 @@
     <h2 id="my-privacy-title">Your privacy controls</h2>
     <dl class="dl">
         <dt>Face-storage consent</dt>
-        <dd>{% if consent_at %}Recorded when you last enrolled on {{ consent_at }}.
-            {% elif face_details|selectattr('is_active')|list %}A face profile exists, but this installation has no explicit consent record for it.
-            {% else %}No active face profile or current consent record.{% endif %}</dd>
+        <dd>{% if consent_at %}{% if ui_language == 'my' %}နောက်ဆုံး မျက်နှာမှတ်ပုံတင်သည့် <time data-iso="{{ consent_at }}">{{ consent_at }}</time> တွင် သဘောတူညီချက် မှတ်တမ်းတင်ထားသည်။{% else %}Recorded when you last enrolled on <time data-iso="{{ consent_at }}">{{ consent_at }}</time>.{% endif %}
+            {% elif face_details|selectattr('is_active')|list %}{% if ui_language == 'my' %}မျက်နှာမှတ်တမ်းရှိသော်လည်း ဤစနစ်တွင် သဘောတူညီချက်မှတ်တမ်း သီးခြားမရှိပါ။{% else %}A face profile exists, but this installation has no explicit consent record for it.{% endif %}
+            {% else %}{% if ui_language == 'my' %}လက်ရှိ မျက်နှာမှတ်တမ်း သို့မဟုတ် သဘောတူညီချက်မှတ်တမ်း မရှိပါ။{% else %}No active face profile or current consent record.{% endif %}{% endif %}</dd>
         <dt>Stored biometric metadata</dt>
-        <dd>{{ face_details|selectattr('is_active')|list|length }} active sample(s);
+        <dd>{% if ui_language == 'my' %}အသုံးပြုနေသော နမူနာ {{ face_details|selectattr('is_active')|list|length }} ခု၊ ပြင်ဆင်ဆဲ နမူနာ {{ face_details|rejectattr('is_active')|list|length }} ခု။
+            {% if face_details %}မော်ဒယ် — {{ face_details[0].model }}၊ အတိုင်းအတာ — {{ face_details[0].dimensions }}။ မူရင်းတိုင်းတာချက်နှင့် ပုံဖြတ်ပိုင်းများကို မပြသသလို တင်ပို့လည်း မလုပ်ပါ။{% endif %}
+            {% else %}{{ face_details|selectattr('is_active')|list|length }} active sample(s);
             {{ face_details|rejectattr('is_active')|list|length }} staged sample(s).
             {% if face_details %}Model: {{ face_details[0].model }}; dimension: {{ face_details[0].dimensions }}.
-            The underlying measurements and crops are never shown or exported.{% endif %}</dd>
+            The underlying measurements and crops are never shown or exported.{% endif %}{% endif %}</dd>
         <dt>Face crop retention</dt>
-        <dd>{% if store_images %}{% if retention_days > 0 %}Eligible for deletion after {{ retention_days }} days when the operator runs the cleanup command.
+        <dd>{% if ui_language == 'my' %}{% if store_images %}{% if retention_days > 0 %}စနစ်စီမံသူက ရှင်းလင်းရေးလုပ်ငန်း လုပ်ဆောင်သည့်အခါ {{ retention_days }} ရက်အကြာတွင် ဖျက်ရန် သတ်မှတ်နိုင်သည်။{% else %}အလိုအလျောက် သက်တမ်းကန့်သတ်ချက် မရှိပါ။{% endif %}{% else %}ဤစနစ်တွင် မျက်နှာပုံဖြတ်ပိုင်းများကို မသိမ်းပါ။{% endif %} ဤသည် အကောင့်တစ်ခုချင်း၏ ရွေးချယ်မှု မဟုတ်ဘဲ စနစ်စီမံသူက သတ်မှတ်သော တစ်စနစ်လုံးဆိုင်ရာ သတ်မှတ်ချက် ဖြစ်သည်။{% else %}{% if store_images %}{% if retention_days > 0 %}Eligible for deletion after {{ retention_days }} days when the operator runs the cleanup command.
             {% else %}No automatic age limit is configured.{% endif %}
             {% else %}Face crops are not stored by this installation.{% endif %}
-            This is an installation-wide operator setting, not a per-account preference.</dd>
+            This is an installation-wide operator setting, not a per-account preference.{% endif %}</dd>
         <dt>Face measurement retention</dt>
         <dd>No automatic expiry is configured. Measurements remain until you delete your face data
             or account; backup copies follow the operator's separate retention policy.</dd>
@@ -61,16 +63,16 @@
 
         <dt>Your face</dt>
         <dd>
-            Stored as a <strong>face embedding</strong>: a list of {{ 512 }} numbers produced by
+            {% if ui_language == 'my' %}မျက်နှာဒေတာကို <strong>မျက်နှာတိုင်းတာချက်</strong> အဖြစ် သိမ်းသည်။ {{ model }} မော်ဒယ်က ထုတ်ပေးသော ဂဏန်း {{ 512 }} လုံးဖြစ်ပြီး ကွန်ပျူတာက နှိုင်းယှဉ်နိုင်သော မျက်နှာပုံသဏ္ဌာန်ကို ဖော်ပြသည်။ ဓာတ်ပုံ မဟုတ်သော်လည်း လုံခြုံစွာ ကာကွယ်ရမည့် ထိခိုက်လွယ်သော ဇီဝလက္ခဏာဒေတာ ဖြစ်သည်။{% else %}Stored as a <strong>face embedding</strong>: a list of {{ 512 }} numbers produced by
             the {{ model }} recognition model. The numbers describe the geometry of your face
             in a way a computer can compare. They are not a photograph, but are
-            sensitive biometric data and must be protected.
+            sensitive biometric data and must be protected.{% endif %}
             {% if store_images %}
                 <br><br>
                 <span class="badge badge-warn">This installation also keeps face crops</span>
                 The administrator has enabled audit images. Cropped photos of your face are
                 kept outside any public folder, under random file names.
-                {% if retention_days > 0 %}They become eligible for removal after {{ retention_days }} days, but the operator must schedule and run the cleanup command. Ask the operator whether it is scheduled.
+                {% if retention_days > 0 %}{% if ui_language == 'my' %}{{ retention_days }} ရက်အကြာတွင် ဖျက်ရန် သတ်မှတ်နိုင်သော်လည်း စနစ်စီမံသူက ရှင်းလင်းရေးလုပ်ငန်းကို စီစဉ်ပြီး လုပ်ဆောင်ရမည်။ စီစဉ်ထားခြင်းရှိမရှိ စနစ်စီမံသူကို မေးပါ။{% else %}They become eligible for removal after {{ retention_days }} days, but the operator must schedule and run the cleanup command. Ask the operator whether it is scheduled.{% endif %}
                 {% else %}No automatic age limit is configured; ask the operator about deletion.{% endif %}
             {% else %}
                 <br><br>
@@ -113,9 +115,9 @@
         processing happens on the server this application runs on.
     </p>
     <p>
-        The sign-in history exists so <em>you</em> can audit your own account. Nobody else
+        {% if ui_language == 'my' %}ဝင်ရောက်မှုမှတ်တမ်းကို <em>သင်</em> မိမိအကောင့်ကို စစ်ဆေးနိုင်ရန် သိမ်းထားသည်။ အခြားသူ မမြင်နိုင်ပါ။ ဤအက်ပ်တွင် အသုံးပြုသူတစ်ဦး၏ မှတ်တမ်းကို အခြားသူထံ ပြသသော စာမျက်နှာ၊ API သို့မဟုတ် တင်ပို့မှု မရှိပါ။{% else %}The sign-in history exists so <em>you</em> can audit your own account. Nobody else
         can see it — there is no page, API or export in this application that shows one
-        user another user's history.
+        user another user's history.{% endif %}
     </p>
 </div>
 
@@ -135,13 +137,13 @@
 <div class="card">
     <h2>Deleting your face data</h2>
     <p>
-        Sign in, open your <a href="{{ url_for('dashboard.profile') }}">profile</a>, and select
+        {% if ui_language == 'my' %}အရင်ဝင်ရောက်ပြီး <a href="{{ url_for('dashboard.profile') }}">ကိုယ်ရေးအချက်အလက် စာမျက်နှာ</a> တွင် <strong>မျက်နှာဒေတာကို ဖျက်မည်</strong> ကို ရွေးပါ။ စကားဝှက်ဖြင့် အတည်ပြုရပါမည်။ သင့်အကောင့်ရှိ မျက်နှာတိုင်းတာချက်အားလုံး{% if store_images %}နှင့် သိမ်းထားသော ပုံဖြတ်ပိုင်းအားလုံး{% endif %}ကို လက်ရှိဒေတာဘေ့စ်မှ ဖျက်ပါမည်။ အရန်ကူးဒေတာသည် ထိန်းသိမ်းကာလကုန်သည်အထိ ကျန်ရှိနိုင်သဖြင့် စနစ်စီမံသူကို မေးပါ။ အကောင့်ကို ဆက်သုံးနိုင်ပြီး စကားဝှက်ဖြင့် ဝင်ရောက်နိုင်သလို မျက်နှာအသစ်ကိုလည်း ထပ်မှတ်ပုံတင်နိုင်သည်။{% else %}Sign in, open your <a href="{{ url_for('dashboard.profile') }}">profile</a>, and select
         <strong>Delete my face data</strong>. You will be asked for your password. Every
         embedding on your account{% if store_images %}, and every stored crop,{% endif %}
         is deleted from the active database. Existing backups may retain a copy
         until their retention period ends; ask the site operator about backup
         retention. Your account keeps working — you sign in with your password
-        from then on, and you can enrol a new face whenever you like.
+        from then on, and you can enrol a new face whenever you like.{% endif %}
     </p>
     <p class="mb-0">
         Deleting the whole account deletes the face data with it: the foreign keys are
@@ -152,15 +154,15 @@
 <div class="card">
     <h2>What this system is not</h2>
     <p>
-        FaceLogin implements a <strong>basic</strong> liveness check: it asks you to turn your
+        {% if ui_language == 'my' %}FaceLogin သည် <strong>အခြေခံ</strong> အသက်ရှိမှု စစ်ဆေးချက်ကို အသုံးပြုသည်။ ခေါင်းလှည့်ရန် ညွှန်ကြားပြီး အမှန်တကယ် လှည့်ခဲ့ခြင်းကို စစ်ဆေးသည်။ ပုံနှိပ်ဓာတ်ပုံ သို့မဟုတ် ဖုန်းပေါ်ရှိ ငြိမ်ပုံကို တားဆီးနိုင်သည်။{% else %}FaceLogin implements a <strong>basic</strong> liveness check: it asks you to turn your
         head, and verifies that the head actually turned. That defeats a printed photograph
-        and a still image held up on a phone.
+        and a still image held up on a phone.{% endif %}
     </p>
     <p class="mb-0">
-        It does <strong>not</strong> defeat a prepared video, a silicone mask, or a deepfake.
+        {% if ui_language == 'my' %}ပြင်ဆင်ထားသော ဗီဒီယို၊ ဆီလီကွန်မျက်နှာဖုံး သို့မဟုတ် deepfake ကို <strong>မ</strong>တားဆီးနိုင်ပါ။ သီးသန့် spoofing စစ်ဆေးရေးမော်ဒယ် မရှိဘဲ ဤအက်ပ်ကို မြင့်မားသောလုံခြုံရေးလိုအပ်သည့် ဇီဝလက္ခဏာအတည်ပြုစနစ်အဖြစ် မသုံးသင့်ပါ။ မျက်နှာဖြင့် ဝင်ရောက်မှုသည် စကားဝှက်အပေါ် ထပ်တိုးအဆင်ပြေမှုသာ ဖြစ်ပြီး စကားဝှက်ကို အမြဲသုံးနိုင်သည်။{% else %}It does <strong>not</strong> defeat a prepared video, a silicone mask, or a deepfake.
         This application is not suitable as a high-security biometric authentication system
         without a dedicated presentation-attack-detection model. Face recognition here is a
-        convenience layer on top of a password, and the password always remains available.
+        convenience layer on top of a password, and the password always remains available.{% endif %}
     </p>
 </div>
 {% endblock %}

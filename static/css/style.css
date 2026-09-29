@@ -182,6 +182,8 @@ main { flex: 1 0 auto; padding: var(--s6) 0 var(--s7); }
     grid-area: 1 / 1;
 }
 .nav-links { display: flex; align-items: center; gap: var(--s1); margin-left: auto; flex-wrap: wrap; }
+.language-form { display: inline-flex; align-items: center; gap: var(--s1); font-size: .85rem; }
+.language-form select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-2); border-radius: var(--radius-sm); padding: 6px; }
 .nav-link {
     padding: var(--s2) var(--s3);
     border-radius: var(--radius-sm);

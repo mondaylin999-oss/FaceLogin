@@ -217,6 +217,68 @@ def test_standard_auth_form_has_recoverable_loading_state(browser_app, browser_p
     expect(page.locator(".loading-status")).to_have_count(0)
 
 
+def test_myanmar_language_switch_translates_auth_and_accessibility_labels(
+    browser_app, browser_page
+):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/login")
+    page.locator("#ui-language").select_option("my")
+    page.locator(".language-form button").click()
+    expect(page.locator("html")).to_have_attribute("lang", "my")
+    expect(page.get_by_role("heading", name="ပြန်လည်ကြိုဆိုပါသည်")).to_be_visible()
+    expect(page.get_by_role("combobox", name="ဘာသာစကား")).to_have_value("my")
+    page.get_by_role("button", name="စကားဝှက်ဖြင့် ဝင်မည်").click()
+    expect(page.locator("#username-error")).to_have_text(
+        "ဤအချက်ကို ဖြည့်ရန် လိုအပ်သည်။"
+    )
+    from tests.test_accessibility import scan
+
+    failures = []
+    scan(page, browser_app, failures)
+    assert failures == [], failures
+    page.goto("/privacy")
+    expect(
+        page.get_by_role("heading", name="ကိုယ်ရေးလုံခြုံမှုနှင့် မျက်နှာဒေတာ")
+    ).to_be_visible()
+    date = page.evaluate("FaceLogin.formatLocal('2026-09-29T10:00:00Z')")
+    assert any(char in date for char in "၀၁၂၃၄၅၆၇၈၉"), date
+    page.set_viewport_size({"width": 375, "height": 760})
+    page.goto("/login")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+def test_myanmar_history_uses_local_dates_and_translated_table(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    page.locator("#ui-language").select_option("my")
+    page.locator(".language-form button").click()
+    page.goto("/login-history")
+    expect(page.get_by_role("heading", name="ဝင်ရောက်မှုမှတ်တမ်း")).to_be_visible()
+    date = (
+        page.locator("#history-content tbody tr").first.locator("td").first.inner_text()
+    )
+    assert any(char in date for char in "၀၁၂၃၄၅၆၇၈၉"), date
+    assert "UTC" not in date
+
+
+def test_myanmar_face_progress_translates_server_and_browser_text(browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/face/login")
+    page.locator("#ui-language").select_option("my")
+    page.locator(".language-form button").click()
+    page.locator("#btn-scan").click()
+    expect(page.locator("#camera-instruction")).to_contain_text("ခေါင်း")
+    expect(page.locator("#liveness-summary")).to_contain_text("လုပ်ဆောင်ချက်")
+    expect(page.locator("#steps li").first).to_contain_text("အဆင့်")
+    page.locator("#btn-stop").click()
+
+
 def test_history_pagination_shows_skeleton_and_restores_on_back(
     browser_app, browser_page
 ):

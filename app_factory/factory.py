@@ -20,6 +20,7 @@ from app_factory.shutdown import configure_shutdown
 from startup_errors import startup_call, startup_phase
 from app_factory.routes import register_blueprints
 from app_factory.security import register_error_handlers, register_request_hooks
+from services.i18n import register_i18n
 
 logger = logging.getLogger("facelogin")
 
@@ -67,6 +68,7 @@ def create_app(
     configure_metrics(app)
     startup_call("dependency", init_extensions, app)
     startup_call("dependency", register_blueprints, app)
+    register_i18n(app)
     register_error_handlers(app)
     register_request_hooks(app)
     register_cli(app)

@@ -90,12 +90,17 @@
         </a>
 
         <div class="privacy-note">
+            {% if ui_language == 'my' %}
+            <strong>သင့်ကိုယ်ရေးဒေတာကို ဤစာမျက်နှာသို့ ပြန်မပို့ပါ။</strong> ကင်မရာပုံရိပ်များကို ဆာဗာသို့ပို့၍ မှတ်ပုံတင်ထားသော မျက်နှာများနှင့် နှိုင်းယှဉ်ပြီးနောက် ဖျက်ပစ်သည်။ ဘရောက်ဇာသည် “မှတ်မိ” သို့မဟုတ် “မမှတ်မိ” ဟူသည့် အဖြေကိုသာ လက်ခံရရှိသည်။
+            {% if liveness_enabled %}ခေါင်းလှည့်ရန် ညွှန်ကြားချက်များသည် အခြေခံ အသက်ရှိမှုစစ်ဆေးချက်သာ ဖြစ်သည်။ ပုံနှိပ်ဓာတ်ပုံ သို့မဟုတ် ဖုန်းပေါ်ရှိ ငြိမ်ပုံကို တားဆီးနိုင်သော်လည်း spoofing ကို အပြည့်အဝ မတားဆီးနိုင်ပါ။{% endif %}
+            {% else %}
             <strong>Nothing about you is sent back to this page.</strong> The camera frames go
             to the server, are compared against the enrolled face profiles, and are then
             discarded. The browser only receives “recognised” or “not recognised”.
             {% if liveness_enabled %}
             The head-turn prompts are a basic liveness check: they stop a printed photo or a
             picture on a phone screen, but they are not full anti-spoofing protection.
+            {% endif %}
             {% endif %}
         </div>
 

@@ -14,7 +14,7 @@
         <div class="card-head"><h2>Account</h2></div>
         <dl class="dl">
             <dt>Username</dt>
-            <dd>{{ current_user.username }}</dd>
+            <dd><span translate="no">{{ current_user.username }}</span></dd>
 
             <dt>Account created</dt>
             <dd><time data-iso="{{ current_user.created_at.isoformat() }}">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }} UTC</time></dd>
@@ -146,7 +146,7 @@
                 <tbody>
                 {% for passkey in passkeys %}
                     <tr>
-                        <td>{{ passkey.name }}</td>
+                        <td><span translate="no">{{ passkey.name }}</span></td>
                         <td><time data-iso="{{ passkey.created_at }}">{{ passkey.created_at }}</time></td>
                         <td>{% if passkey.last_used_at %}<time data-iso="{{ passkey.last_used_at }}">{{ passkey.last_used_at }}</time>{% else %}Never{% endif %}</td>
                         <td>
@@ -236,12 +236,16 @@
 <div class="card mt-4">
     <div class="card-head"><h2>Your data</h2></div>
     <p>
+        {% if ui_language == 'my' %}
+        FaceLogin သည် သင့်အသုံးပြုသူအမည်၊ စကားဝှက်၏ တစ်လမ်းသွား hash၊ မျက်နှာတိုင်းတာချက်များ၊ မှတ်ပုံတင်ထားသော Passkey public key များ၊ ဝင်ရောက်ထားသောစက်မှတ်တမ်းများနှင့် ဝင်ရောက်မှုတစ်ခုစီ၏ အချိန်၊ နည်းလမ်း၊ IP လိပ်စာ၊ ဘရောက်ဇာအချက်အလက်တို့ကို သိမ်းသည်။ စကားဝှက်ကို မသိမ်းပါ။{% if config.STORE_FACE_IMAGES %} ဤစနစ်တွင် စစ်ဆေးရေးပုံများကို စီမံသူက ဖွင့်ထားသောကြောင့် မျက်နှာပုံများကိုလည်း သိမ်းသည်။{% else %} မျက်နှာဓာတ်ပုံများကို မသိမ်းပါ။{% endif %}
+        {% else %}
         FaceLogin stores your username, a one-way hash of your password, your face
         embeddings, registered passkey public keys, active-session records, and a record
         of each sign-in (time, method, IP address and browser).
         It does not store your password, and it does not store photographs of you
         {%- if config.STORE_FACE_IMAGES %} unless the administrator has enabled audit
         images, which is the case on this installation{%- endif %}.
+        {% endif %}
         <a href="{{ url_for('dashboard.privacy') }}">Read the full privacy note</a>.
     </p>
 </div>

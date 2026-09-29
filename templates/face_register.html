@@ -56,8 +56,8 @@
                 I agree to store face measurements for optional face sign-in.
                 <span class="required-indicator" aria-hidden="true">Required</span>
             </label>
-            <p class="text-small">You may withdraw by deleting your face data in Profile.
-                {% if config.STORE_FACE_IMAGES %}This installation also stores face crops under its configured retention policy.{% endif %}
+            <p class="text-small">{% if ui_language == 'my' %}ကိုယ်ရေးအချက်အလက် စာမျက်နှာမှ မျက်နှာဒေတာကို ဖျက်ပြီး သဘောတူညီချက် ပြန်ရုပ်သိမ်းနိုင်သည်။{% if config.STORE_FACE_IMAGES %} ဤစနစ်သည် မျက်နှာပုံဖြတ်ပိုင်းများကို သတ်မှတ်ထားသော ထိန်းသိမ်းကာလအတိုင်း သိမ်းသည်။{% endif %}{% else %}You may withdraw by deleting your face data in Profile.
+                {% if config.STORE_FACE_IMAGES %}This installation also stores face crops under its configured retention policy.{% endif %}{% endif %}
                 <a href="{{ url_for('dashboard.privacy') }}">Review privacy details</a>.</p>
         </div>
 
@@ -89,6 +89,11 @@
         </div>
 
         <div class="privacy-note">
+            {% if ui_language == 'my' %}
+            <strong>သိမ်းဆည်းသည့်အရာ —</strong> ဖမ်းယူထားသောပုံတစ်ပုံစီကို မျက်နှာပုံသဏ္ဌာန်ဖော်ပြသည့် ဂဏန်း {{ 512 }} လုံးအဖြစ် ပြောင်းသည်။ ထိုဂဏန်းများကိုသာ သိမ်းသည်{% if config.STORE_FACE_IMAGES %}၊ စစ်ဆေးရေးအတွက် ဖြတ်တောက်ထားသော မျက်နှာပုံကိုလည်း သိမ်းသည်{% else %}။ ဓာတ်ပုံများကို လုပ်ဆောင်ပြီးနောက် ချက်ချင်းဖျက်သည်{% endif %}။ ထိုဂဏန်းများမှ ဓာတ်ပုံကို ပြန်မဖန်တီးနိုင်ပါ၊ ဆာဗာပြင်ပသို့လည်း မပို့ပါ။ <a href="{{ url_for('dashboard.profile') }}">ကိုယ်ရေးအချက်အလက် စာမျက်နှာ</a> မှ အချိန်မရွေး ဖျက်နိုင်သည်။
+            <br><br>
+            <strong>အကောင်းဆုံးရလဒ်အတွက် —</strong> ပြတင်းပေါက် သို့မဟုတ် မီးအိမ်ဘက် မျက်နှာမူပါ၊ နေကာမျက်မှန်နှင့် ဦးထုပ်ကို ဖယ်ပါ၊ ဖမ်းယူမှုတစ်ခုနှင့်တစ်ခုအကြား ထောင့်ကို အနည်းငယ်ပြောင်းပါ။
+            {% else %}
             <strong>What gets stored:</strong> each snapshot is turned into a list of
             {{ 512 }} numbers that describes the geometry of your face. Only those numbers are
             saved{% if config.STORE_FACE_IMAGES %}, together with a cropped photo for audit
@@ -99,6 +104,7 @@
             <br><br>
             <strong>For the best results:</strong> face a window or a lamp, remove sunglasses
             or a hat, and change your angle slightly between captures.
+            {% endif %}
         </div>
 
         {% if not is_reregistration %}

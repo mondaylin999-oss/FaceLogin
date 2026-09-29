@@ -12,9 +12,13 @@
         <div>
             <h2>Your signed-in devices</h2>
             <p class="text-small text-muted mt-0">
+                {% if ui_language == 'my' %}
+                ကိုယ်ရေးလုံခြုံမှုအတွက် ဘရောက်ဇာ၊ စက်အမျိုးအစားနှင့် ခန့်မှန်းကွန်ရက်ကိုသာ ပြထားသည်။ {{ idle_timeout_minutes }} မိနစ် လှုပ်ရှားမှုမရှိလျှင် သို့မဟုတ် စုစုပေါင်း {{ absolute_timeout_minutes }} မိနစ် ပြည့်လျှင် ဝင်ရောက်မှု သက်တမ်းကုန်မည်။
+                {% else %}
                 For privacy, only a general browser, device type, and approximate network are shown.
                 Sessions end after {{ idle_timeout_minutes }} minutes without activity or
                 {{ absolute_timeout_minutes }} minutes total, whichever comes first.
+                {% endif %}
             </p>
         </div>
         {% if sessions|length > 1 %}

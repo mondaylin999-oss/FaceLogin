@@ -119,11 +119,21 @@
     }
 
     /** Format an ISO timestamp using the visitor's own locale and timezone. */
-    function formatLocal(isoString) {
+    function formatLocal(isoString, format) {
         if (!isoString) { return "—"; }
-        var date = new Date(isoString);
+        // Database timestamps are UTC even when SQLite returns a naive ISO value.
+        var utcIso = /^\d{4}-\d{2}-\d{2}$/.test(isoString) ? isoString + "T00:00:00Z" :
+            (/(?:Z|[+-]\d{2}:\d{2})$/i.test(isoString) ? isoString : isoString + "Z");
+        var date = new Date(utcIso);
         if (isNaN(date.getTime())) { return isoString; }
-        return date.toLocaleString();
+        var method = format === "date" ? "toLocaleDateString" :
+            (format === "time" ? "toLocaleTimeString" : "toLocaleString");
+        if (document.documentElement.lang === "my") {
+            return date[method]("my-MM-u-nu-mymr").replace(/[0-9]/g, function (digit) {
+                return "၀၁၂၃၄၅၆၇၈၉"[Number(digit)];
+            });
+        }
+        return date[method]();
     }
 
     /* Turn every <time data-iso="..."> into the reader's local time. The
@@ -131,7 +141,7 @@
     function localiseTimes(root) {
         var nodes = (root || document).querySelectorAll("time[data-iso]");
         Array.prototype.forEach.call(nodes, function (node) {
-            var text = formatLocal(node.getAttribute("data-iso"));
+            var text = formatLocal(node.getAttribute("data-iso"), node.getAttribute("data-format"));
             if (text) { node.textContent = text; }
         });
     }

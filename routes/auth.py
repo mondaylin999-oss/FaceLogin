@@ -18,7 +18,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
     url_for,
 )
 from flask_login import current_user, login_required, logout_user
@@ -28,6 +27,7 @@ from models.login_log import LoginMethod
 from services import auth_service, login_service, session_service
 from services.health_service import is_application_ready
 from services.security_event_service import record_security_event
+from services.i18n import clear_session_preserving_language
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +156,7 @@ def logout() -> ResponseReturnValue:
     session_service.revoke_current_session("logout")
     record_security_event(user, "logout", details="logout")
     logout_user()
-    session.clear()
+    clear_session_preserving_language()
     logger.info("Signed out user_id=%s", user_id)
     flash("You have been signed out.", "success")
     return redirect(url_for("auth.login"))

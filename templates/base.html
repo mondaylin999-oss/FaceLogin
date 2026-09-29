@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ ui_language }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,8 +23,18 @@
         </a>
 
         <div class="nav-links">
+            <form method="post" action="{{ url_for('language.change_language') }}" class="language-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next" value="{{ request.full_path }}">
+                <label for="ui-language">Language</label>
+                <select id="ui-language" name="language" aria-label="Language">
+                    <option value="en" {% if ui_language == 'en' %}selected{% endif %}>English</option>
+                    <option value="my" {% if ui_language == 'my' %}selected{% endif %}>မြန်မာ</option>
+                </select>
+                <button type="submit" class="btn btn-secondary btn-sm">Apply</button>
+            </form>
             {% if current_user.is_authenticated %}
-                <span class="nav-user">Signed in as <strong>{{ current_user.username }}</strong></span>
+                <span class="nav-user">Signed in as <strong translate="no">{{ current_user.username }}</strong></span>
                 <a class="nav-link" href="{{ url_for('dashboard.dashboard') }}"
                    {% if request.endpoint == 'dashboard.dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
                 <a class="nav-link" href="{{ url_for('dashboard.security_dashboard') }}"
@@ -76,6 +86,7 @@
 <div id="toast-region" role="status" aria-live="polite" aria-atomic="false"></div>
 
 <script src="{{ url_for('static', filename='js/main.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/i18n.js') }}" nonce="{{ csp_nonce }}"></script>
 <script src="{{ url_for('static', filename='js/forms.js') }}" nonce="{{ csp_nonce }}"></script>
 {% block scripts %}{% endblock %}
 </body>

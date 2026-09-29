@@ -32,7 +32,8 @@
             <div class="camera-guide" aria-hidden="true"></div>
             <div class="camera-overlay" id="camera-overlay">
                 <div>
-                    <h2>Camera is off</h2>
+                    <span class="spinner camera-loading" id="camera-loading" aria-hidden="true" hidden></span>
+                    <h2 id="camera-overlay-title">Camera is off</h2>
                     <p id="camera-overlay-text">
                         Select “Start camera” below. Your browser will ask for permission.
                     </p>
@@ -40,7 +41,8 @@
             </div>
         </div>
 
-        <div class="progress-track" aria-hidden="true">
+        <div class="progress-track" role="progressbar" aria-label="Face samples captured"
+             aria-valuemin="0" aria-valuemax="{{ target_samples }}" aria-valuenow="0">
             <div class="progress-fill" id="progress-fill"></div>
         </div>
         <div class="samples" id="sample-dots" role="img" aria-label="0 samples captured"></div>

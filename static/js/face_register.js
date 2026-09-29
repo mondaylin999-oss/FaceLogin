@@ -21,9 +21,12 @@
     var stage       = document.getElementById("camera-stage");
     var overlay     = document.getElementById("camera-overlay");
     var overlayText = document.getElementById("camera-overlay-text");
+    var overlayTitle = document.getElementById("camera-overlay-title");
+    var overlayLoading = document.getElementById("camera-loading");
     var status      = document.getElementById("capture-status");
     var dots        = document.getElementById("sample-dots");
     var bar         = document.getElementById("progress-fill");
+    var progress    = bar.parentNode;
 
     var startBtn    = document.getElementById("btn-start");
     var captureBtn  = document.getElementById("btn-capture");
@@ -49,6 +52,7 @@
         }
         dots.setAttribute("aria-label", captured + " of " + target + " samples captured");
         bar.style.width = Math.round((captured / target) * 100) + "%";
+        progress.setAttribute("aria-valuenow", String(captured));
         finishBtn.disabled = captured < minimum;
         captureBtn.disabled = captured >= target;
         if (captured >= target) {
@@ -57,6 +61,8 @@
     }
 
     function showOverlay(message) {
+        overlayLoading.hidden = true;
+        overlayTitle.textContent = "Camera is off";
         overlayText.textContent = message;
         overlay.hidden = false;
         stage.setAttribute("data-state", "bad");
@@ -64,7 +70,17 @@
 
     function hideOverlay() {
         overlay.hidden = true;
+        overlayLoading.hidden = true;
         stage.setAttribute("data-state", "");
+    }
+
+    function showPreparation(title, message) {
+        overlayLoading.hidden = false;
+        overlayTitle.textContent = title;
+        overlayText.textContent = message;
+        overlay.hidden = false;
+        stage.setAttribute("data-state", "busy");
+        api.setStatus(status, message, "busy");
     }
 
     function showFailure(result) {
@@ -89,8 +105,10 @@
             return;
         }
         api.setBusy(startBtn, true, "Starting camera…");
+        showPreparation("Starting camera", "Allow camera access when asked.");
         camera.start()
             .then(function () {
+                showPreparation("Preparing enrollment", "Setting up your enrollment session. This may take a moment.");
                 return api.postJSON(root.getAttribute("data-start-url"), { biometric_consent: true });
             })
             .then(function (result) {
@@ -133,7 +151,9 @@
         var capturedSignature = guidance.latest ? new Float32Array(guidance.latest) : null;
         stage.setAttribute("data-state", "busy");
         api.setBusy(captureBtn, true, "Checking…");
-        api.setStatus(status, "Checking the image…", "busy");
+        api.setStatus(status, captured === 0 ?
+            "Checking the image… The face model may take a moment to initialize." :
+            "Checking the image…", "busy");
 
         api.postJSON(root.getAttribute("data-sample-url"), { image: frame })
             .then(function (result) {

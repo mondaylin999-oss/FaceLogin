@@ -32,6 +32,7 @@
         {% endif %}
     </div>
 
+    <div id="history-content">
     {% if entries %}
         <div class="table-wrap">
             <table>
@@ -72,7 +73,7 @@
         </div>
 
         {% if pagination.pages > 1 %}
-            <nav class="pagination" aria-label="Login history pages">
+            <nav class="pagination" aria-label="Login history pages" data-history-pagination>
                 <a class="page {{ 'disabled' if not pagination.has_prev }}"
                    href="{{ url_for('dashboard.login_history', page=pagination.prev_num) if pagination.has_prev else '#' }}"
                    {% if not pagination.has_prev %}aria-disabled="true" tabindex="-1"{% endif %}>Previous</a>
@@ -106,9 +107,21 @@
             {% endif %}
         </div>
     {% endif %}
+    </div>
+    <div id="history-loading" hidden>
+        <p class="loading-status" role="status" aria-live="polite">
+            <span class="spinner" aria-hidden="true"></span>Loading sign-in history…
+        </p>
+        <div class="history-skeleton" aria-hidden="true">
+            <span class="skeleton-line"></span><span class="skeleton-line"></span>
+            <span class="skeleton-line"></span><span class="skeleton-line"></span>
+            <span class="skeleton-line"></span>
+        </div>
+    </div>
 </div>
 
 <p class="text-small text-muted mt-4">
     Times are shown in your own timezone. The server stores them in UTC.
 </p>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/history.js') }}" nonce="{{ csp_nonce }}"></script>{% endblock %}

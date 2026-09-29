@@ -131,6 +131,7 @@
 .camera-overlay[hidden] { display: none; }
 .camera-overlay h2 { color: #fff; font-size: 1.05rem; }
 .camera-overlay p  { color: #cbd5e1; }
+.camera-loading { display: block; margin: 0 auto var(--s4); width: 24px; height: 24px; }
 
 /* The big instruction ("Turn your head to your LEFT") */
 .camera-instruction {
@@ -169,17 +170,6 @@
 .status-line[data-tone="ok"]   { background: var(--ok-50);   color: var(--ok-600);   border-color: color-mix(in srgb, var(--ok-600) 25%, transparent); }
 .status-line[data-tone="err"]  { background: var(--err-50);  color: var(--err-600);  border-color: color-mix(in srgb, var(--err-600) 25%, transparent); }
 .status-line[data-tone="busy"] { background: var(--warn-50); color: var(--warn-600); border-color: color-mix(in srgb, var(--warn-600) 25%, transparent); }
-
-/* --- Spinner ----------------------------------------------------------- */
-.spinner {
-    width: 16px; height: 16px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: spin .7s linear infinite;
-    flex: none;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* --- Sample progress dots ---------------------------------------------- */
 .samples {

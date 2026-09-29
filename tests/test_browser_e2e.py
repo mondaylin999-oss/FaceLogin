@@ -178,6 +178,87 @@ def test_standard_form_validation_focus_and_reset(browser_page):
     expect(page.locator("#current_password")).to_be_empty()
 
 
+def test_standard_auth_form_has_recoverable_loading_state(browser_app, browser_page):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    page.goto("/register")
+    form = page.locator("form[data-standard-form]")
+    submit = form.locator('button[type="submit"]')
+    page.locator("#username").fill("loading-user")
+    page.locator("#password").fill(PASSWORD)
+    page.locator("#confirm_password").fill(PASSWORD)
+    # Exercise the submit handler without navigating, so its pending state is observable.
+    page.evaluate("""() => {
+        const form = document.querySelector('form[data-standard-form]');
+        form.dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    }""")
+    expect(form).to_have_attribute("aria-busy", "true")
+    expect(submit).to_be_disabled()
+    expect(submit).to_contain_text("Creating account…")
+    expect(submit.locator(".spinner")).to_have_count(1)
+    expect(page.locator(".loading-status")).to_have_text("Creating account…")
+    from tests.test_accessibility import scan
+
+    failures = []
+    scan(page, browser_app, failures)
+    assert failures == [], failures
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    expect(submit).to_be_enabled()
+    expect(submit).to_have_text("Create account and continue")
+    expect(page.locator(".loading-status")).to_be_hidden()
+
+    register(page)
+    page.goto("/privacy")
+    page.locator("#export-password").fill(PASSWORD)
+    with page.expect_download():
+        page.get_by_role("button", name="Download my data (JSON)").click()
+    expect(page.get_by_role("button", name="Download my data (JSON)")).to_be_enabled()
+    expect(page.locator(".loading-status")).to_have_count(0)
+
+
+def test_history_pagination_shows_skeleton_and_restores_on_back(
+    browser_app, browser_page
+):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    register(page)
+    with browser_app.app.app_context():
+        user = User.query.one()
+        db.session.add_all(
+            LoginLog(user_id=user.id, login_method="password", success=True)
+            for _ in range(21)
+        )
+        db.session.commit()
+    page.goto("/login-history")
+    expect(page.locator("#history-content tbody tr")).to_have_count(20)
+    expect(page.locator("#history-loading")).to_be_hidden()
+    page.evaluate("""() => {
+        const next = document.querySelector('[data-history-pagination] a:last-child');
+        next.href = '#next-page-preview';
+        next.click();
+    }""")
+    expect(page.locator("#history-content")).to_be_hidden()
+    expect(page.locator("#history-loading")).to_be_visible()
+    expect(page.locator("#history-loading").get_by_role("status")).to_have_text(
+        "Loading sign-in history…"
+    )
+    expect(page.locator(".history-skeleton .skeleton-line")).to_have_count(5)
+    from tests.test_accessibility import scan
+
+    failures = []
+    scan(page, browser_app, failures)
+    assert failures == [], failures
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    expect(page.locator("#history-content")).to_be_visible()
+    expect(page.locator("#history-loading")).to_be_hidden()
+    page.goto("/login-history")
+    page.get_by_role("link", name="Next").click()
+    page.wait_for_url("**/login-history?page=2")
+    expect(page.locator("#history-content tbody tr")).to_have_count(2)
+
+
 def test_passkey_delete_confirmation_is_inline_and_restores_focus(
     browser_app, browser_page
 ):
@@ -252,6 +333,39 @@ def test_enrollment_consent_precedes_camera_permission(browser_page):
         "Camera permission was blocked"
     )
     assert page.evaluate("window.cameraRequests") == 1
+
+
+@pytest.mark.parametrize("enrollment", [False, True])
+def test_camera_preparation_has_visible_progress_and_clears_on_failure(
+    browser_app, browser_page, enrollment
+):
+    from playwright.sync_api import expect
+
+    page = browser_page
+    if enrollment:
+        register(page)
+        page.locator("#biometric-consent").check()
+    else:
+        page.goto("/face/login")
+    page.evaluate("""() => {
+        FaceLogin.postJSON = () => new Promise(resolve => { window.finishPreparation = resolve; });
+    }""")
+    page.locator("#btn-start" if enrollment else "#btn-scan").click()
+    expect(page.locator("#camera-overlay-title")).to_contain_text("Preparing")
+    expect(page.locator("#camera-loading")).to_be_visible()
+    status = page.locator("#capture-status" if enrollment else "#scan-status")
+    expect(status).to_contain_text("Setting up your")
+    expect(status.locator(".spinner")).to_have_count(1)
+    from tests.test_accessibility import scan
+
+    failures = []
+    scan(page, browser_app, failures)
+    assert failures == [], failures
+    page.evaluate("""() => window.finishPreparation({ok:false,status:503,
+        data:{code:'engine_unavailable',message:'private-server-detail'}})""")
+    expect(page.locator("#camera-loading")).to_be_hidden()
+    expect(status).to_contain_text("temporarily unavailable")
+    expect(status).not_to_contain_text("private-server-detail")
 
 
 def test_local_enrollment_guidance_is_advisory_and_does_not_upload(browser_page):

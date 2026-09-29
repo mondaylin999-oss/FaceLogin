@@ -113,3 +113,6 @@ keyboard focus, action placement and the server-side fallback.
 
 [Accessibility audit](accessibility-audit.md) covers landmarks, focus recovery,
 inline confirmations, reduced motion, contrast and remaining manual checks.
+
+[Loading states](loading-states.md) cover form submission, history pagination,
+camera preparation and model-check progress with opt-in browser checks.

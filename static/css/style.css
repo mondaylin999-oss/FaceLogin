@@ -239,6 +239,24 @@ main { flex: 1 0 auto; padding: var(--s6) 0 var(--s7); }
 
 .btn-row { display: flex; gap: var(--s3); flex-wrap: wrap; }
 
+.spinner {
+    width: 16px; height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    flex: none;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-status {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    margin: var(--s3) 0 0;
+    color: var(--text-2);
+    font-size: .9rem;
+}
+
 /* --- Cards ------------------------------------------------------------- */
 .card {
     background: var(--surface);
@@ -383,6 +401,19 @@ tbody tr:hover { background: var(--surface-2); }
 /* --- Empty state ------------------------------------------------------- */
 .empty { text-align: center; padding: var(--s7) var(--s4); color: var(--text-3); }
 .empty h3 { color: var(--text-2); }
+
+/* History pagination has a text status; placeholders are visual only. */
+.history-skeleton { display: grid; gap: var(--s3); padding: var(--s4) 0; }
+.skeleton-line {
+    height: 18px;
+    border-radius: var(--radius-sm);
+    background: var(--border);
+    width: 100%;
+    animation: skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+.skeleton-line:nth-child(even) { width: 84%; }
+.skeleton-line:nth-child(3n) { width: 68%; }
+@keyframes skeleton-pulse { to { opacity: .45; } }
 
 /* --- Definition lists -------------------------------------------------- */
 .dl { display: grid; grid-template-columns: minmax(150px, auto) 1fr; gap: var(--s3) var(--s4); margin: 0; }

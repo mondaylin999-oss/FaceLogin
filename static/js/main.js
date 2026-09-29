@@ -106,7 +106,11 @@
             if (!button.dataset.idleLabel) { button.dataset.idleLabel = button.textContent; }
             button.disabled = true;
             button.setAttribute("aria-busy", "true");
-            if (busyLabel) { button.textContent = busyLabel; }
+            button.textContent = busyLabel || button.dataset.idleLabel;
+            var spinner = document.createElement("span");
+            spinner.className = "spinner";
+            spinner.setAttribute("aria-hidden", "true");
+            button.prepend(spinner);
         } else {
             button.disabled = false;
             button.removeAttribute("aria-busy");

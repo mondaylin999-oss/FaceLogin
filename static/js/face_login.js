@@ -25,6 +25,8 @@
     var stage       = document.getElementById("camera-stage");
     var overlay     = document.getElementById("camera-overlay");
     var overlayText = document.getElementById("camera-overlay-text");
+    var overlayTitle = document.getElementById("camera-overlay-title");
+    var overlayLoading = document.getElementById("camera-loading");
     var instruction = document.getElementById("camera-instruction");
     var subtext     = document.getElementById("camera-subtext");
     var status      = document.getElementById("scan-status");
@@ -94,9 +96,20 @@
     }
 
     function showOverlay(message) {
+        overlayLoading.hidden = true;
+        overlayTitle.textContent = "Camera is off";
         overlayText.textContent = message;
         overlay.hidden = false;
         stage.setAttribute("data-state", "bad");
+    }
+
+    function showPreparation(title, message) {
+        overlayLoading.hidden = false;
+        overlayTitle.textContent = title;
+        overlayText.textContent = message;
+        overlay.hidden = false;
+        stage.setAttribute("data-state", "busy");
+        api.setStatus(status, message, "busy");
     }
 
     function stopScanning() {
@@ -122,6 +135,7 @@
 
     function offerFallback(message, code) {
         stopScanning();
+        showOverlay(message);
         summary.textContent = "Scan stopped. Start a fresh attempt or use another sign-in method.";
         api.setStatus(status, message, "err");
         document.getElementById("face-failure-title").textContent =
@@ -138,10 +152,12 @@
         summary.textContent = "Preparing a new scan. Allow camera access when asked.";
         failBox.hidden = true;
         api.setBusy(startBtn, true, "Starting camera…");
+        showPreparation("Starting camera", "Allow camera access when asked.");
 
         camera.start()
             .then(function () {
                 if (run !== attemptId) { return null; }
+                showPreparation("Preparing face scan", "Setting up your sign-in attempt. This may take a moment.");
                 return api.postJSON(challengeUrl, {});
             })
             .then(function (result) {
@@ -158,6 +174,7 @@
                 }
 
                 overlay.hidden = true;
+                overlayLoading.hidden = true;
                 startBtn.hidden = true;
                 stopBtn.hidden = false;
                 scanning = true;
@@ -180,7 +197,7 @@
                 if (!scanning) { return; }
                 watchdog = window.setInterval(updateCountdown, 250);
                 setInstruction(state.instruction || "Look at the camera.", state.hint || "");
-                api.setStatus(status, "Scanning…", "busy");
+                api.setStatus(status, "Scanning… The face model may take a moment to initialize on the first check.", "busy");
                 scheduleFrame(300);
             })
             .catch(function (error) {

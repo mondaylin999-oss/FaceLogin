@@ -39,6 +39,25 @@
 
     document.querySelectorAll("form[data-standard-form]").forEach(function (form) {
         var inputs = Array.prototype.slice.call(form.querySelectorAll(".field input:not([type=hidden])"));
+        // Download forms do not navigate, so opt in only submit buttons that do.
+        var submit = form.querySelector('button[type="submit"][data-busy-label]');
+        var status = null;
+        if (submit) {
+            status = document.createElement("p");
+            status.className = "loading-status";
+            status.setAttribute("role", "status");
+            status.setAttribute("aria-live", "polite");
+            status.hidden = true;
+            form.insertAdjacentElement("afterend", status);
+        }
+        function clearLoading() {
+            if (!submit) { return; }
+            window.FaceLogin.setBusy(submit, false);
+            form.removeAttribute("aria-busy");
+            status.textContent = "";
+            status.hidden = true;
+        }
+        window.addEventListener("pageshow", clearLoading);
         inputs.forEach(function (input) {
             input.addEventListener("input", function () { fieldError(input, ""); });
             input.addEventListener("change", function () { fieldError(input, ""); });
@@ -65,6 +84,14 @@
             if (first) {
                 event.preventDefault();
                 first.focus();
+                return;
+            }
+            if (submit) {
+                var message = submit.dataset.busyLabel;
+                window.FaceLogin.setBusy(submit, true, message);
+                form.setAttribute("aria-busy", "true");
+                status.hidden = false;
+                status.textContent = message;
             }
         });
     });

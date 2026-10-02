@@ -1,10 +1,10 @@
 # FaceLogin — sign in with your face
 
 
-FaceLogin is a website you sign in to with your face, a WebAuthn passkey, or a
-password. Passkeys work with Windows Hello, Touch ID, Face ID, Android device
-unlock, password-manager passkeys, and FIDO2 security keys. Your password
-remains available as a recovery method.
+FaceLogin is a website built around signing in with your face. Your password
+always works when the camera does not. You can optionally add a WebAuthn
+passkey, which works with Windows Hello, Touch ID, Face ID, Android device
+unlock, password-manager passkeys, and FIDO2 security keys.
 
 ```
                   ┌──────────────────────┐

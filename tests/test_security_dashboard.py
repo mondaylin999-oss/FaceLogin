@@ -36,6 +36,19 @@ def test_security_requires_login(client):
     assert "/login?" in response.location
 
 
+def test_core_pages_keep_face_actions_without_repeated_secondary_controls(
+    client, logged_in
+):
+    logged_in()
+    dashboard = client.get("/dashboard").get_data(as_text=True)
+    profile = client.get("/profile").get_data(as_text=True)
+
+    assert 'href="/face/register"' in dashboard
+    assert dashboard.count('href="/security"') == 1
+    assert dashboard.count('action="/logout"') == 1
+    assert profile.count('href="/sessions"') == 1
+
+
 def test_security_data_is_owned_bounded_and_private(
     app, client, logged_in, make_user, db
 ):

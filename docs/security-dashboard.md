@@ -1,8 +1,7 @@
 # Authentication security dashboard (task 142)
 
 The authenticated `/security` page combines existing account/session controls
-into a read-only overview. Reach it through the Security navigation link or the
-dashboard's Review account security button.
+into a read-only overview. Reach it through the Security navigation link.
 
 - Active, non-revoked, non-expired sessions: total count and up to five entries,
   current browser first, then latest activity. Only coarse device labels and

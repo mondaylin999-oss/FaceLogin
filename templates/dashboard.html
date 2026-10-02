@@ -41,8 +41,6 @@
     </div>
 {% endif %}
 
-<p class="mb-4"><a class="btn btn-secondary" href="{{ url_for('dashboard.security_dashboard') }}">Review account security</a></p>
-
 <div class="grid grid-3 mb-4">
     <div class="card">
         <div class="stat">
@@ -153,9 +151,4 @@
         {% endif %}
     </div>
 </div>
-
-<form method="post" action="{{ url_for('auth.logout') }}" class="mt-5">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button type="submit" class="btn btn-secondary">Sign out</button>
-</form>
 {% endblock %}

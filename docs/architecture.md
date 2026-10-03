@@ -22,10 +22,13 @@ HTTP handling separate from domain behavior and infrastructure concerns.
 
 ## Data and authentication
 
-The six application tables are `users`, `passkey_credentials`, `face_data`,
-`login_logs`, `session_records`, and `security_events`. SQLAlchemy models are
-in `models/`; the current standalone schema is `database/schema.sql`, while
-Supabase changes are versioned in `supabase/migrations/`.
+Authentication uses `users`, `passkey_credentials`, `face_data`, `login_logs`,
+`session_records`, and `security_events`. School records use separate `students`,
+`teachers`, `school_classes`, `class_enrollments`, `scheduled_lessons`, and
+`attendance_records` tables. SQLAlchemy models are in `models/`; the current
+standalone schema is `database/schema.sql`, while Supabase changes are versioned
+in `supabase/migrations/`. See [school records](school-records.md) for the
+attendance constraints and rollout boundary.
 
 Passwords are hashed. Passkeys store public credentials, not private keys.
 Face enrollment stores embeddings, with face images optional and disabled by

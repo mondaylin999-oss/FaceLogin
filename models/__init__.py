@@ -10,6 +10,14 @@ from models.login_log import LoginLog, LoginMethod
 from models.passkey_credential import PasskeyCredential
 from models.security_event import SecurityEvent
 from models.session_record import SessionRecord
+from models.school import (
+    AttendanceRecord,
+    ClassEnrollment,
+    ScheduledLesson,
+    SchoolClass,
+    Student,
+    Teacher,
+)
 from models.user import User
 
 __all__ = [
@@ -21,4 +29,10 @@ __all__ = [
     "LoginLog",
     "LoginMethod",
     "SecurityEvent",
+    "Student",
+    "Teacher",
+    "SchoolClass",
+    "ClassEnrollment",
+    "ScheduledLesson",
+    "AttendanceRecord",
 ]

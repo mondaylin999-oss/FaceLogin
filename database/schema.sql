@@ -174,19 +174,87 @@ CREATE INDEX IF NOT EXISTS ix_security_events_user_id ON security_events (user_i
 CREATE INDEX IF NOT EXISTS ix_security_events_event_type ON security_events (event_type);
 CREATE INDEX IF NOT EXISTS ix_security_events_created_at ON security_events (created_at);
 
+-- ---------------------------------------------------------------------------
+-- School roster and lesson attendance (separate from authentication logs)
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS students (
+    id SERIAL PRIMARY KEY,
+    student_number VARCHAR(64) NOT NULL UNIQUE,
+    display_name VARCHAR(120) NOT NULL,
+    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS teachers (
+    id SERIAL PRIMARY KEY,
+    employee_number VARCHAR(64) NOT NULL UNIQUE,
+    display_name VARCHAR(120) NOT NULL,
+    user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE TABLE IF NOT EXISTS school_classes (
+    id SERIAL PRIMARY KEY,
+    code VARCHAR(32) NOT NULL,
+    title VARCHAR(120) NOT NULL,
+    term VARCHAR(64) NOT NULL,
+    teacher_id INTEGER NOT NULL REFERENCES teachers(id),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT uq_class_code_term UNIQUE (code, term)
+);
+CREATE INDEX IF NOT EXISTS ix_school_classes_teacher_id ON school_classes(teacher_id);
+CREATE TABLE IF NOT EXISTS class_enrollments (
+    id SERIAL PRIMARY KEY,
+    class_id INTEGER NOT NULL REFERENCES school_classes(id),
+    student_id INTEGER NOT NULL REFERENCES students(id),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    enrolled_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_enrollment_student_class UNIQUE (student_id, class_id)
+);
+CREATE INDEX IF NOT EXISTS ix_class_enrollments_class_id ON class_enrollments(class_id);
+CREATE INDEX IF NOT EXISTS ix_class_enrollments_student_id ON class_enrollments(student_id);
+CREATE TABLE IF NOT EXISTS scheduled_lessons (
+    id SERIAL PRIMARY KEY,
+    class_id INTEGER NOT NULL REFERENCES school_classes(id),
+    starts_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+    CONSTRAINT uq_lesson_id_class UNIQUE (id, class_id),
+    CONSTRAINT uq_lesson_class_start UNIQUE (class_id, starts_at),
+    CONSTRAINT ck_lesson_time_order CHECK (ends_at > starts_at),
+    CONSTRAINT ck_lesson_status CHECK (status IN ('scheduled', 'cancelled', 'completed'))
+);
+CREATE INDEX IF NOT EXISTS ix_scheduled_lessons_class_id ON scheduled_lessons(class_id);
+CREATE TABLE IF NOT EXISTS attendance_records (
+    id SERIAL PRIMARY KEY,
+    class_id INTEGER NOT NULL,
+    lesson_id INTEGER NOT NULL,
+    student_id INTEGER NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    recorded_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_attendance_lesson_class FOREIGN KEY (lesson_id, class_id)
+        REFERENCES scheduled_lessons(id, class_id),
+    CONSTRAINT fk_attendance_enrollment FOREIGN KEY (student_id, class_id)
+        REFERENCES class_enrollments(student_id, class_id),
+    CONSTRAINT uq_attendance_lesson_student UNIQUE (lesson_id, student_id),
+    CONSTRAINT ck_attendance_status CHECK (status IN ('present', 'late', 'absent', 'excused'))
+);
+CREATE INDEX IF NOT EXISTS ix_attendance_class_lesson ON attendance_records(class_id, lesson_id);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
--- Verification -- the output should include the six application tables.
+-- Verification -- the output should include the authentication and school tables.
 -- ---------------------------------------------------------------------------
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records')
 ORDER BY tablename, indexname;

@@ -76,6 +76,19 @@ def test_shipped_sql_is_repeatable_and_preserves_records(legacy):
                 assert (
                     set(table.columns.keys()) <= actual
                 ), f"Missing ORM columns: {table.name}"
+            attendance_uniques = {
+                item["name"]
+                for item in inspector.get_unique_constraints("attendance_records")
+            }
+            assert "uq_attendance_lesson_student" in attendance_uniques
+            attendance_foreign_keys = {
+                item["name"]
+                for item in inspector.get_foreign_keys("attendance_records")
+            }
+            assert {
+                "fk_attendance_lesson_class",
+                "fk_attendance_enrollment",
+            } <= attendance_foreign_keys
             with engine.connect() as connection:
                 assert connection.execute(
                     text("SELECT username,password_hash FROM users")

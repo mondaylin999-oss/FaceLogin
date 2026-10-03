@@ -242,6 +242,17 @@ CREATE TABLE IF NOT EXISTS attendance_records (
 );
 CREATE INDEX IF NOT EXISTS ix_attendance_class_lesson ON attendance_records(class_id, lesson_id);
 
+CREATE TABLE IF NOT EXISTS school_face_verifications (
+    id SERIAL PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES students(id),
+    teacher_id INTEGER NOT NULL REFERENCES teachers(id),
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    profile_digest VARCHAR(64) NOT NULL,
+    verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_school_face_verifications_student_id ON school_face_verifications(student_id);
+CREATE INDEX IF NOT EXISTS ix_school_face_verifications_teacher_id ON school_face_verifications(teacher_id);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -250,11 +261,11 @@ COMMIT;
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications')
 ORDER BY tablename, indexname;

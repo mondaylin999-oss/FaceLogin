@@ -159,6 +159,8 @@ class BaseConfig:
     FACE_REJECT_DUPLICATE_IDENTITY: bool = _env_bool(
         "FACE_REJECT_DUPLICATE_IDENTITY", True
     )
+    #: Enable only after school records and verification migrations are applied.
+    SCHOOL_ENROLLMENT_ENABLED: bool = _env_bool("SCHOOL_ENROLLMENT_ENABLED", False)
     #: Detector input size (width, height).  640 is the InsightFace default.
     FACE_DET_SIZE: int = _env_int("FACE_DET_SIZE", 640)
     #: Minimum detector confidence for a detection to be used at all.

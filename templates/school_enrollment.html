@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}School enrollment · FaceLogin{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>School face enrollment</h1>
+    <p>Verify students on your class roster in person. A student's own face registration is not school-verified until you complete the live check.</p>
+</div>
+
+{% if rows %}
+<div class="card">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Students on your class roster">
+        <table>
+            <thead><tr><th scope="col">Student number</th><th scope="col">Student</th><th scope="col">Face profile</th><th scope="col">School verification</th><th scope="col">Action</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td translate="no">{{ row.student.student_number }}</td>
+                    <td translate="no">{{ row.student.display_name }}</td>
+                    <td>{% if row.face_ready %}Enrolled{% else %}Not enrolled{% endif %}</td>
+                    <td>{% if row.verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td>
+                    <td>{% if row.face_ready %}<a href="{{ url_for('school_enrollment.verify_page', student_id=row.student.id) }}">Verify in person</a>{% else %}<span class="text-muted">Student must register a face first</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="empty"><h2>No students on your active class roster</h2><p>Ask the school administrator to link students and classes before face verification.</p></div>
+{% endif %}
+{% endblock %}

@@ -326,6 +326,17 @@ CREATE TABLE IF NOT EXISTS attendance_records (
 );
 CREATE INDEX IF NOT EXISTS ix_attendance_class_lesson ON attendance_records(class_id, lesson_id);
 
+CREATE TABLE IF NOT EXISTS school_face_verifications (
+    id SERIAL PRIMARY KEY,
+    student_id INTEGER NOT NULL REFERENCES students(id),
+    teacher_id INTEGER NOT NULL REFERENCES teachers(id),
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    profile_digest VARCHAR(64) NOT NULL,
+    verified_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS ix_school_face_verifications_student_id ON school_face_verifications(student_id);
+CREATE INDEX IF NOT EXISTS ix_school_face_verifications_teacher_id ON school_face_verifications(teacher_id);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -334,7 +345,7 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
@@ -348,4 +359,5 @@ UNION ALL SELECT 'teachers', COUNT(*) FROM teachers
 UNION ALL SELECT 'school_classes', COUNT(*) FROM school_classes
 UNION ALL SELECT 'class_enrollments', COUNT(*) FROM class_enrollments
 UNION ALL SELECT 'scheduled_lessons', COUNT(*) FROM scheduled_lessons
-UNION ALL SELECT 'attendance_records', COUNT(*) FROM attendance_records;
+UNION ALL SELECT 'attendance_records', COUNT(*) FROM attendance_records
+UNION ALL SELECT 'school_face_verifications', COUNT(*) FROM school_face_verifications;

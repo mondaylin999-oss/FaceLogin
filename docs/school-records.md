@@ -31,6 +31,37 @@ tables have RLS enabled and no anon/authenticated access; an optional
 must use the migrated PostgreSQL database; a GitHub push alone does not apply
 the migration to a live Supabase project.
 
+## Staff-verified face profiles
+
+School face verification is an optional, staff-supervised workflow. After
+applying `20261003183000_add_school_face_verifications.sql` to Supabase, set
+`SCHOOL_ENROLLMENT_ENABLED=true` on the backend and restart it. Keep this flag
+off until the migration is complete. An active teacher account linked through
+`teachers.user_id` sees only students on its active class rosters. A student's
+account must already be linked through `students.user_id` and have an enrolled
+face profile. There is no student-controlled endpoint for marking that profile
+school-verified.
+
+The teacher must check the student against the school's identity record in
+person, confirm that permission for biometric use has been recorded, enter the
+student number and their own password, and observe a live face scan. The scan
+must pass the liveness challenge and match the student's existing profile.
+The confirmation fields are staff attestations, not automatic proof of legal
+consent or identity. Keep the underlying permission record in the school's
+approved system; this table does not store consent documents or face images.
+
+Each successful check appends a `school_face_verifications` row with the teacher,
+student, linked account, timestamp, and a digest of active face *row IDs* (not
+embeddings). A replacement/deletion of the face profile or a different linked
+account makes the earlier approval invalid. Staff must verify the new profile
+again. Student self-registration can still support personal FaceLogin, but it
+does not count as school verification. A future attendance check-in must call
+`is_school_face_verified` in addition to checking roster, lesson window, live
+face, and liveness; no attendance check-in is implemented yet. Because the
+current head-turn challenge is basic, the teacher's in-person observation is
+essential and higher-assurance anti-spoofing may be needed for school policy.
+
 Tests use disposable databases and never insert real student information:
-`python -m pytest tests/test_school_records.py`. PostgreSQL migration tests are
+`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py`.
+PostgreSQL migration tests are
 opt-in with an isolated test database; see [PostgreSQL tests](postgres-tests.md).

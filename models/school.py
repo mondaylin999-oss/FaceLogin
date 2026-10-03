@@ -152,3 +152,24 @@ class AttendanceRecord(db.Model):
         ),
         db.Index("ix_attendance_class_lesson", "class_id", "lesson_id"),
     )
+
+
+class SchoolFaceVerification(db.Model):
+    """Append-only record of a staff-observed, live profile check."""
+
+    __tablename__ = "school_face_verifications"
+
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    student_id: Mapped[int] = db.Column(
+        db.Integer, db.ForeignKey("students.id"), nullable=False, index=True
+    )
+    teacher_id: Mapped[int] = db.Column(
+        db.Integer, db.ForeignKey("teachers.id"), nullable=False, index=True
+    )
+    user_id: Mapped[int | None] = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    profile_digest: Mapped[str] = db.Column(db.String(64), nullable=False)
+    verified_at: Mapped[datetime] = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=_utcnow
+    )

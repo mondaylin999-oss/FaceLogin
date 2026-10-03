@@ -15,6 +15,7 @@ from models.school import (
     ClassEnrollment,
     ScheduledLesson,
     SchoolClass,
+    SchoolFaceVerification,
     Student,
     Teacher,
 )
@@ -35,4 +36,5 @@ __all__ = [
     "ClassEnrollment",
     "ScheduledLesson",
     "AttendanceRecord",
+    "SchoolFaceVerification",
 ]

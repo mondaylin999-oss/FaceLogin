@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Verify student face · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <h1>Verify student face in person</h1>
+    <p>Check the student against the school's identity record before scanning. The camera must show the student standing with you now.</p>
+</div>
+<div class="card"
+     id="school-face-verify"
+     data-challenge-url="{{ url_for('school_enrollment.start_verification', student_id=student.id) }}"
+     data-frame-url="{{ url_for('school_enrollment.verify_frame', student_id=student.id) }}">
+    <dl class="dl">
+        <dt>Student</dt><dd translate="no">{{ student.display_name }}</dd>
+        <dt>School ID number</dt><dd translate="no">{{ student.student_number }}</dd>
+    </dl>
+
+    {% if face_ready %}
+    <div class="field">
+        <label for="school-student-number">Re-enter the student's school ID number</label>
+        <input id="school-student-number" type="text" autocomplete="off" required maxlength="64">
+    </div>
+    <div class="field">
+        <label for="school-staff-password">Your staff account password</label>
+        <input id="school-staff-password" type="password" autocomplete="current-password" required maxlength="128">
+    </div>
+    <div class="field">
+        <label for="school-identity-checked"><input id="school-identity-checked" type="checkbox" required>
+            I checked this student's identity in person against the school record.</label>
+    </div>
+    <div class="field">
+        <label for="school-permission-recorded"><input id="school-permission-recorded" type="checkbox" required>
+            I confirmed the school has recorded permission for this student's biometric use.</label>
+    </div>
+    <p class="text-small">These confirmations are staff attestations, not automatic proof of identity or legal consent. Do not continue if either check is uncertain.</p>
+
+    <div class="camera-stage" id="camera-stage" data-state="">
+        <video id="school-camera" playsinline muted aria-hidden="true"></video>
+        <div class="camera-guide" aria-hidden="true"></div>
+        <div class="camera-overlay" id="school-camera-overlay"><div>
+            <h2>Camera is off</h2><p>Complete the staff checks, then start a live scan.</p>
+        </div></div>
+        <p class="camera-instruction" id="school-instruction" hidden>Look at the camera.<span class="sub" id="school-hint"></span></p>
+    </div>
+    <p class="status-line" id="school-scan-status" role="status" aria-live="polite"></p>
+    <div class="btn-row mt-4">
+        <button type="button" class="btn btn-primary" id="school-scan-start">Start supervised scan</button>
+        <button type="button" class="btn btn-secondary" id="school-scan-stop" hidden>Stop camera</button>
+        <a class="btn btn-ghost" href="{{ url_for('school_enrollment.roster') }}">Back to roster</a>
+    </div>
+    {% else %}
+    <div class="alert alert-warning" role="status">The student needs a linked, active account with an enrolled face profile before staff can verify it.</div>
+    <a href="{{ url_for('school_enrollment.roster') }}">Back to roster</a>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if face_ready %}
+<script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/school_face_verify.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endif %}
+{% endblock %}

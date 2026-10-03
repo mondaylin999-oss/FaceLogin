@@ -299,8 +299,8 @@ def identify(probes: list[np.ndarray] | np.ndarray) -> MatchResult:
 def verify_against_user(user: User, probe: np.ndarray) -> tuple[bool, float | None]:
     """1:1 check -- does *probe* belong to *user*?
 
-    Used only for the optional "confirm it is really you" step on the profile
-    page.  It is **not** how login works; see :func:`identify`.
+    Used for profile confirmation and school verification/check-in. It is
+    **not** how anonymous face login works; see :func:`identify`.
     """
     service = get_face_service(current_app.config)
     threshold = float(current_app.config["FACE_DISTANCE_THRESHOLD"])

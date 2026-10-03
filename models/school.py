@@ -154,6 +154,27 @@ class AttendanceRecord(db.Model):
     )
 
 
+class AttendanceWindow(db.Model):
+    """A teacher-opened, time-limited check-in period for one lesson."""
+
+    __tablename__ = "attendance_windows"
+
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    lesson_id: Mapped[int] = db.Column(
+        db.Integer, db.ForeignKey("scheduled_lessons.id"), nullable=False, unique=True
+    )
+    opened_by_user_id: Mapped[int | None] = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    opens_at: Mapped[datetime] = db.Column(db.DateTime(timezone=True), nullable=False)
+    closes_at: Mapped[datetime] = db.Column(db.DateTime(timezone=True), nullable=False)
+    closed_at: Mapped[datetime | None] = db.Column(db.DateTime(timezone=True))
+
+    __table_args__ = (
+        db.CheckConstraint("closes_at > opens_at", name="ck_attendance_window_order"),
+    )
+
+
 class SchoolFaceVerification(db.Model):
     """Append-only record of a staff-observed, live profile check."""
 

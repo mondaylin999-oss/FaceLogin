@@ -159,7 +159,16 @@ def test_live_staff_verification_binds_only_the_current_profile(
     frame_url = f"/api/school/students/{setup.student.id}/verify-face/frame"
     while not state["complete"]:
         yaw = {"left": 30.0, "right": -30.0, "center": 0.0}[state["action"]]
-        detector.push([FakeFace(make_embedding(11), centered_bbox(), pose_yaw=yaw)])
+        detector.push(
+            [
+                FakeFace(
+                    make_embedding(11),
+                    centered_bbox(),
+                    pose_yaw=yaw,
+                    yaw_ratio=yaw / 150,
+                )
+            ]
+        )
         response = client.post(frame_url, json={"image": make_frame()})
         assert response.status_code == 200, response.get_json()
         payload = response.get_json()
@@ -193,7 +202,16 @@ def test_another_person_cannot_complete_staff_verification(
     frame_url = f"/api/school/students/{setup.student.id}/verify-face/frame"
     while not state["complete"]:
         yaw = {"left": 30.0, "right": -30.0, "center": 0.0}[state["action"]]
-        detector.push([FakeFace(make_embedding(99), centered_bbox(), pose_yaw=yaw)])
+        detector.push(
+            [
+                FakeFace(
+                    make_embedding(99),
+                    centered_bbox(),
+                    pose_yaw=yaw,
+                    yaw_ratio=yaw / 150,
+                )
+            ]
+        )
         response = client.post(frame_url, json={"image": make_frame()})
         payload = response.get_json()
         if response.status_code != 200:

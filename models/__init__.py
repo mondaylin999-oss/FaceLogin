@@ -12,6 +12,7 @@ from models.security_event import SecurityEvent
 from models.session_record import SessionRecord
 from models.school import (
     AttendanceRecord,
+    AttendanceWindow,
     ClassEnrollment,
     ScheduledLesson,
     SchoolClass,
@@ -36,5 +37,6 @@ __all__ = [
     "ClassEnrollment",
     "ScheduledLesson",
     "AttendanceRecord",
+    "AttendanceWindow",
     "SchoolFaceVerification",
 ]

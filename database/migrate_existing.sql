@@ -337,6 +337,16 @@ CREATE TABLE IF NOT EXISTS school_face_verifications (
 CREATE INDEX IF NOT EXISTS ix_school_face_verifications_student_id ON school_face_verifications(student_id);
 CREATE INDEX IF NOT EXISTS ix_school_face_verifications_teacher_id ON school_face_verifications(teacher_id);
 
+CREATE TABLE IF NOT EXISTS attendance_windows (
+    id SERIAL PRIMARY KEY,
+    lesson_id INTEGER NOT NULL UNIQUE REFERENCES scheduled_lessons(id),
+    opened_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    opens_at TIMESTAMPTZ NOT NULL,
+    closes_at TIMESTAMPTZ NOT NULL,
+    closed_at TIMESTAMPTZ,
+    CONSTRAINT ck_attendance_window_order CHECK (closes_at > opens_at)
+);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -345,7 +355,7 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
@@ -360,4 +370,5 @@ UNION ALL SELECT 'school_classes', COUNT(*) FROM school_classes
 UNION ALL SELECT 'class_enrollments', COUNT(*) FROM class_enrollments
 UNION ALL SELECT 'scheduled_lessons', COUNT(*) FROM scheduled_lessons
 UNION ALL SELECT 'attendance_records', COUNT(*) FROM attendance_records
-UNION ALL SELECT 'school_face_verifications', COUNT(*) FROM school_face_verifications;
+UNION ALL SELECT 'school_face_verifications', COUNT(*) FROM school_face_verifications
+UNION ALL SELECT 'attendance_windows', COUNT(*) FROM attendance_windows;

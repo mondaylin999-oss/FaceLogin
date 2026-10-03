@@ -18,9 +18,10 @@ present, late, absent, or excused. Composite foreign keys ensure the lesson and
 student's enrollment belong to the same class. The database rejects duplicate
 rows, invalid statuses, impossible lesson times, and cross-class attendance.
 These are record-integrity rules, **not proof that a student was physically
-present**. The later check-in workflow must verify active enrollment, lesson
-window, face/liveness, and staff authorization before writing a row. There is
-deliberately no public CRUD or automatic attendance-from-login endpoint yet.
+present**. The in-class check-in workflow additionally verifies active
+enrollment, an open lesson window, a staff-verified face profile, and live
+1:1 face matching. There is no attendance-from-login or open attendance CRUD
+endpoint.
 
 For a fresh standalone PostgreSQL database use `database/schema.sql`; for an
 existing standalone database use the repeatable `database/migrate_existing.sql`.
@@ -55,13 +56,34 @@ student, linked account, timestamp, and a digest of active face *row IDs* (not
 embeddings). A replacement/deletion of the face profile or a different linked
 account makes the earlier approval invalid. Staff must verify the new profile
 again. Student self-registration can still support personal FaceLogin, but it
-does not count as school verification. A future attendance check-in must call
-`is_school_face_verified` in addition to checking roster, lesson window, live
-face, and liveness; no attendance check-in is implemented yet. Because the
-current head-turn challenge is basic, the teacher's in-person observation is
-essential and higher-assurance anti-spoofing may be needed for school policy.
+does not count as school verification. Because the current head-turn challenge
+is basic, the teacher's in-person observation is essential and higher-assurance
+anti-spoofing may be needed for school policy.
+
+## In-class check-in
+
+Apply `20261003200000_add_attendance_windows.sql` after the earlier school
+migrations, then set `SCHOOL_ATTENDANCE_ENABLED=true` on the backend. It also
+requires `SCHOOL_ENROLLMENT_ENABLED=true`. The flag stays off by default so
+an automatic deployment never queries an unmigrated database. Set
+`SCHOOL_CHECKIN_WINDOW_MINUTES` to 1–15 (default 10); the backend clamps values
+outside that range. A teacher linked to the class may open its scheduled lesson
+once, only between its start and end times. The window closes automatically
+after that short period or at lesson end, whichever comes first; the teacher
+can close it early. A window cannot be reopened for the same lesson.
+
+A signed-in student linked to an active school record sees only open windows
+for their active class enrollments. They claim their school ID number and pass
+a fresh head-turn challenge. The final frame is compared **only** against that
+student's currently staff-verified face profile (1:1); the code does not search
+all student faces. Before writing attendance, the server rechecks the window,
+enrollment, linked account, and verified profile version. The unique
+`(lesson_id, student_id)` constraint rejects simultaneous duplicate attempts.
+This records `present` with the student's account as recorder. It does not
+automatically infer absence or guarantee physical presence against sophisticated
+presentation attacks; school policy and teacher supervision remain necessary.
 
 Tests use disposable databases and never insert real student information:
-`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py`.
+`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py`.
 PostgreSQL migration tests are
 opt-in with an isolated test database; see [PostgreSQL tests](postgres-tests.md).

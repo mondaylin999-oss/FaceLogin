@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Live class check-in · FaceLogin{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Live class check-in</h1><p>Your face is compared only with your own staff-verified school profile, not searched against every student.</p></div>
+<div class="card" id="school-checkin" data-challenge-url="{{ url_for('school_attendance.start_checkin', lesson_id=lesson.id) }}" data-frame-url="{{ url_for('school_attendance.checkin_frame', lesson_id=lesson.id) }}">
+    <dl class="dl"><dt>Student</dt><dd translate="no">{{ student.display_name }}</dd><dt>Class</dt><dd translate="no">{{ school_class.code }} · {{ school_class.title }}</dd></dl>
+    {% if can_check_in %}
+    <div class="field"><label for="checkin-student-number">Your school ID number</label><input id="checkin-student-number" type="text" autocomplete="off" required maxlength="64"></div>
+    <div class="camera-stage" id="camera-stage" data-state="">
+        <video id="school-camera" playsinline muted aria-hidden="true"></video>
+        <div class="camera-guide" aria-hidden="true"></div>
+        <div class="camera-overlay" id="school-camera-overlay"><div><h2>Camera is off</h2><p>Enter your school ID, then start the live scan.</p></div></div>
+        <p class="camera-instruction" id="school-instruction" hidden>Look at the camera.<span class="sub" id="school-hint"></span></p>
+    </div>
+    <p class="status-line" id="school-scan-status" role="status" aria-live="polite"></p>
+    <div class="btn-row mt-4"><button type="button" class="btn btn-primary" id="school-scan-start">Start check-in scan</button>
+        <button type="button" class="btn btn-secondary" id="school-scan-stop" hidden>Stop camera</button>
+        <a class="btn btn-ghost" href="{{ url_for('school_attendance.student_lessons') }}">Back to classes</a></div>
+    {% else %}<div class="alert alert-warning" role="status">Check-in is unavailable. The window may be closed, attendance may already be recorded, or your face profile may need staff verification.</div>
+        <a href="{{ url_for('school_attendance.student_lessons') }}">Back to classes</a>{% endif %}
+</div>
+{% endblock %}
+{% block scripts %}{% if can_check_in %}
+<script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
+<script src="{{ url_for('static', filename='js/school_checkin.js') }}" nonce="{{ csp_nonce }}"></script>
+{% endif %}{% endblock %}

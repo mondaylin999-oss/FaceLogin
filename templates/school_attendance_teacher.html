@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Attendance windows · FaceLogin{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Attendance windows</h1>
+    <p>Open a short check-in window only while your scheduled lesson is in progress. Students must pass their own live 1:1 face check.</p>
+</div>
+{% if rows %}
+<div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Your scheduled lessons">
+    <table><thead><tr><th scope="col">Class ID</th><th scope="col">Lesson start</th><th scope="col">Lesson end</th><th scope="col">Check-in window</th><th scope="col">Action</th></tr></thead>
+    <tbody>{% for row in rows %}<tr>
+        <td translate="no">{{ row.school_class.code }} · {{ row.school_class.title }}</td>
+        <td><time data-iso="{{ row.lesson.starts_at.isoformat() }}">{{ row.lesson.starts_at }}</time></td>
+        <td><time data-iso="{{ row.lesson.ends_at.isoformat() }}">{{ row.lesson.ends_at }}</time></td>
+        <td>{% if row.open %}Open until <time data-iso="{{ row.window.closes_at.isoformat() }}">{{ row.window.closes_at }}</time>{% elif row.window %}Closed{% else %}Not opened{% endif %}</td>
+        <td>{% if row.open %}
+            <form method="post" action="{{ url_for('school_attendance.close_window', lesson_id=row.lesson.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-secondary btn-sm">Close now</button>
+            </form>
+            {% elif row.can_open %}
+            <form method="post" action="{{ url_for('school_attendance.open_window', lesson_id=row.lesson.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-primary btn-sm">Open check-in</button>
+            </form>
+            {% else %}—{% endif %}</td>
+    </tr>{% endfor %}</tbody></table>
+</div></div>
+{% else %}<div class="empty"><h2>No scheduled lessons</h2><p>Ask the school administrator to schedule a lesson for one of your classes.</p></div>{% endif %}
+{% endblock %}

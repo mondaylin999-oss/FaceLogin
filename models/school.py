@@ -30,6 +30,12 @@ class Student(db.Model):
     is_active: Mapped[bool] = db.Column(
         db.Boolean, nullable=False, default=True, server_default=db.true()
     )
+    biometric_opted_out: Mapped[bool] = db.Column(
+        db.Boolean, nullable=False, default=False, server_default=db.false()
+    )
+    biometric_opted_out_at: Mapped[datetime | None] = db.Column(
+        db.DateTime(timezone=True)
+    )
     created_at: Mapped[datetime] = db.Column(
         db.DateTime(timezone=True), nullable=False, default=_utcnow
     )

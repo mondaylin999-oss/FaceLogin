@@ -29,6 +29,13 @@ def _setup(app, db, client, make_user, detector):
         SCHOOL_ENROLLMENT_ENABLED=True,
         SCHOOL_ATTENDANCE_ENABLED=True,
         SCHOOL_ATTENDANCE_REVIEW_ENABLED=True,
+        SCHOOL_SAFEGUARDS_ENABLED=True,
+        SCHOOL_BIOMETRIC_APPROVED=True,
+        SCHOOL_BIOMETRIC_APPROVAL_REFERENCE="school-board-2026",
+        SCHOOL_PRIVACY_ASSESSMENT_REFERENCE="assessment-2026",
+        SCHOOL_BIOMETRIC_JURISDICTION="test-location",
+        SCHOOL_BIOMETRIC_RETENTION_DAYS=365,
+        SCHOOL_MANUAL_ATTENDANCE_ENABLED=True,
         LIVENESS_ENABLED=True,
     )
     teacher_user = make_user("attendance-teacher", PASSWORD)

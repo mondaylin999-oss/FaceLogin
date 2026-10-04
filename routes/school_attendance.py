@@ -30,6 +30,7 @@ from services import (
     liveness,
     school_attendance_service as attendance,
     school_face_service,
+    school_policy_service,
 )
 from services.face_service import FaceError, get_face_service
 from services.liveness import challenge_store
@@ -43,9 +44,10 @@ _ATTEMPT_KEY = "school_attendance_attempt"
 
 def _enabled():
     if not (
-        current_app.config["SCHOOL_ENROLLMENT_ENABLED"]
+        current_app.config["SCHOOL_SAFEGUARDS_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_REVIEW_ENABLED"]
+        and current_app.config["SCHOOL_MANUAL_ATTENDANCE_ENABLED"]
     ):
         abort(404)
 
@@ -75,9 +77,10 @@ def _end_attempt():
 @bp.app_context_processor
 def school_attendance_navigation():
     if not (
-        current_app.config["SCHOOL_ENROLLMENT_ENABLED"]
+        current_app.config["SCHOOL_SAFEGUARDS_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_REVIEW_ENABLED"]
+        and current_app.config["SCHOOL_MANUAL_ATTENDANCE_ENABLED"]
         and current_user.is_authenticated
     ):
         return {"school_student": False, "school_attendance_staff": False}
@@ -187,6 +190,7 @@ def review_lesson(lesson_id: int):
         abort(404)
     school_class = SchoolClass.query.filter_by(id=lesson.class_id).one()
     roster = attendance.roster_for_review(lesson)
+    window = AttendanceWindow.query.filter_by(lesson_id=lesson.id).first()
     counts = {status: 0 for status in (*sorted(attendance.REVIEW_STATUSES), "unmarked")}
     for _, record in roster:
         counts[record.status if record is not None else "unmarked"] += 1
@@ -200,6 +204,8 @@ def review_lesson(lesson_id: int):
             corrections=attendance.corrections_for_lesson(lesson),
             can_correct=lesson.status != "cancelled"
             and attendance.utcnow() >= attendance._aware(lesson.ends_at),
+            manual_open=current_app.config["SCHOOL_MANUAL_ATTENDANCE_ENABLED"]
+            and attendance.window_is_open(lesson, window),
         )
     )
     response.headers["Cache-Control"] = "no-store"
@@ -233,6 +239,34 @@ def correct_attendance(lesson_id: int, student_id: int):
         flash("Attendance decision saved with its reason.", "success")
     else:
         flash("That student already has this status; no change was saved.", "error")
+    return redirect(url_for("school_attendance.review_lesson", lesson_id=lesson_id))
+
+
+@bp.post("/school/attendance/<int:lesson_id>/manual/<int:student_id>")
+@login_required
+@limiter.limit("60 per hour")
+def manual_checkin(lesson_id: int, student_id: int):
+    teacher = _teacher()
+    if request.form.get("identity_checked") != "yes":
+        abort(400)
+    result = attendance.record_manual_checkin(
+        teacher,
+        lesson_id,
+        student_id,
+        current_user.id,
+        request.form.get("student_number", ""),
+        request.form.get("reason", ""),
+    )
+    if result in {"not_found", "student_not_found"}:
+        abort(404)
+    if result in {"wrong_number", "invalid_reason"}:
+        abort(400)
+    if result in {"disabled", "window_closed", "duplicate"}:
+        abort(409)
+    record_security_event(
+        current_user, "school_manual_checkin", details=f"lesson_id={lesson_id}"
+    )
+    flash("Manual check-in saved for teacher review.", "success")
     return redirect(url_for("school_attendance.review_lesson", lesson_id=lesson_id))
 
 
@@ -309,6 +343,10 @@ def checkin_page(lesson_id: int):
 @limiter.limit("5 per minute")
 def start_checkin(lesson_id: int):
     student = _student()
+    if not school_policy_service.policy_ready() or student.biometric_opted_out:
+        return fail(
+            "Use the supervised non-biometric check-in with your teacher.", status=403
+        )
     lesson = attendance.student_lesson(student, lesson_id)
     if lesson is None:
         abort(404)
@@ -353,6 +391,11 @@ def start_checkin(lesson_id: int):
 @limiter.limit("60 per minute")
 def checkin_frame(lesson_id: int):
     student = _student()
+    if not school_policy_service.policy_ready() or student.biometric_opted_out:
+        _end_attempt()
+        return fail(
+            "Use the supervised non-biometric check-in with your teacher.", status=403
+        )
     if not current_app.config["LIVENESS_ENABLED"]:
         _end_attempt()
         return fail("Live face checks are required for attendance.", status=503)

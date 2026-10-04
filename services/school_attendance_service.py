@@ -6,6 +6,7 @@ import hmac
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.exc import IntegrityError
+from flask import current_app
 
 from extensions import db
 from models.school import (
@@ -160,6 +161,74 @@ def record_checkin(
                     student_id=student.id,
                     status="needs_review",
                     recorded_by_user_id=user_id,
+                )
+            )
+    except IntegrityError:
+        return "duplicate"
+    return "recorded"
+
+
+def record_manual_checkin(
+    teacher: Teacher,
+    lesson_id: int,
+    student_id: int,
+    actor_user_id: int,
+    claimed_number: str,
+    reason: str,
+) -> str:
+    """Equal-status staff-observed alternative to a face scan."""
+    if not current_app.config["SCHOOL_MANUAL_ATTENDANCE_ENABLED"]:
+        return "disabled"
+    if not teacher.is_active or teacher.user_id != actor_user_id:
+        return "not_found"
+    reason = reason.strip()
+    if not 10 <= len(reason) <= 480:
+        return "invalid_reason"
+    lesson = teacher_lesson(teacher, lesson_id)
+    if lesson is None:
+        return "not_found"
+    student = (
+        Student.query.join(ClassEnrollment, ClassEnrollment.student_id == Student.id)
+        .filter(
+            Student.id == student_id,
+            Student.is_active.is_(True),
+            ClassEnrollment.class_id == lesson.class_id,
+            ClassEnrollment.is_active.is_(True),
+        )
+        .first()
+    )
+    if student is None:
+        return "student_not_found"
+    if not isinstance(claimed_number, str) or not hmac.compare_digest(
+        claimed_number.strip(), student.student_number
+    ):
+        return "wrong_number"
+    window = (
+        AttendanceWindow.query.filter_by(lesson_id=lesson.id).with_for_update().first()
+    )
+    if not window_is_open(lesson, window):
+        return "window_closed"
+    if has_checked_in(lesson.id, student.id):
+        return "duplicate"
+    try:
+        with transactional("recording supervised manual check-in"):
+            record = AttendanceRecord(
+                class_id=lesson.class_id,
+                lesson_id=lesson.id,
+                student_id=student.id,
+                status="needs_review",
+                recorded_by_user_id=actor_user_id,
+            )
+            db.session.add(record)
+            db.session.flush()
+            db.session.add(
+                AttendanceCorrection(
+                    attendance_record_id=record.id,
+                    teacher_id=teacher.id,
+                    actor_user_id=actor_user_id,
+                    previous_status=None,
+                    new_status="needs_review",
+                    reason="Manual check-in: " + reason,
                 )
             )
     except IntegrityError:

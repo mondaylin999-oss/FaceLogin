@@ -183,6 +183,8 @@ CREATE TABLE IF NOT EXISTS students (
     display_name VARCHAR(120) NOT NULL,
     user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    biometric_opted_out BOOLEAN NOT NULL DEFAULT FALSE,
+    biometric_opted_out_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE TABLE IF NOT EXISTS teachers (

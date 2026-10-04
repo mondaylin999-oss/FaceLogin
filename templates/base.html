@@ -55,6 +55,10 @@
                 <a class="nav-link" href="{{ url_for('school_attendance.student_lessons') }}"
                    {% if request.blueprint == 'school_attendance' and not school_attendance_staff %}aria-current="page"{% endif %}>Class check-in</a>
                 {% endif %}
+                {% if school_biometric_student %}
+                <a class="nav-link" href="{{ url_for('school_enrollment.student_biometric_choice') }}"
+                   {% if request.endpoint == 'school_enrollment.student_biometric_choice' %}aria-current="page"{% endif %}>School privacy</a>
+                {% endif %}
                 <a class="nav-link" href="{{ url_for('dashboard.sessions') }}"
                    {% if request.endpoint in ('dashboard.sessions', 'dashboard.revoke_session', 'dashboard.revoke_other_sessions') %}aria-current="page"{% endif %}>Sessions</a>
                 {% if diagnostics_allowed %}

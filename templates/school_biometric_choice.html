@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}School biometric choice · FaceLogin{% endblock %}
+{% block content %}
+<div class="page-head"><h1>School biometric choice</h1><p>Facial recognition is optional for school attendance. Your teacher can verify you in person during the same check-in window.</p></div>
+<div class="card">
+    <p>School facial recognition: {% if student.biometric_opted_out %}<strong>Off by your choice</strong>{% else %}<strong>Not opted out</strong>{% endif %}</p>
+    <p>Choosing the non-biometric option does not change how a check-in is reviewed. You can still sign in with a password or passkey.</p>
+    <p>If you opt out here, this account's stored face samples are deleted, including the face profile used for optional FaceLogin sign-in. This cannot be undone. Your school attendance records remain under the school's separate records policy.</p>
+    <form method="post" action="{{ url_for('school_enrollment.student_biometric_opt_out') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="school-optout-password">Your password</label><input id="school-optout-password" name="password" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="school-optout-confirm">Type DELETE FACE to confirm</label><input id="school-optout-confirm" name="confirm" type="text" autocomplete="off" required></div>
+        <button type="submit" class="btn btn-secondary">Opt out and delete my face data</button>
+    </form>
+</div>
+{% endblock %}

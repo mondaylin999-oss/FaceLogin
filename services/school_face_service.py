@@ -15,6 +15,7 @@ from models.school import (
     Teacher,
 )
 from models.user import User
+from services import school_policy_service
 from utils.transactions import transactional
 
 
@@ -72,13 +73,18 @@ def latest_verification(student_id: int) -> SchoolFaceVerification | None:
 
 def is_school_face_verified(student: Student) -> bool:
     """A self-replaced or deleted face can never inherit staff approval."""
+    if student.biometric_opted_out or not school_policy_service.policy_ready():
+        return False
     user = linked_user(student)
     if user is None:
         return False
     verification = latest_verification(student.id)
     digest = profile_digest(user.id)
+    cutoff = school_policy_service.retention_cutoff()
     return bool(
         verification is not None
+        and cutoff is not None
+        and school_policy_service.as_utc(verification.verified_at) >= cutoff
         and digest is not None
         and verification.user_id == user.id
         and hmac.compare_digest(verification.profile_digest, digest)
@@ -90,6 +96,12 @@ def record_verification(
 ) -> SchoolFaceVerification | None:
     """Append approval only while the same account and face rows remain active."""
     student = student_for_teacher(teacher, student_id)
+    if (
+        student is None
+        or student.biometric_opted_out
+        or not school_policy_service.policy_ready()
+    ):
+        return None
     user = linked_user(student) if student is not None else None
     if user is None:
         return None

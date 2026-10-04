@@ -43,6 +43,35 @@ account must already be linked through `students.user_id` and have an enrolled
 face profile. There is no student-controlled endpoint for marking that profile
 school-verified.
 
+Before using biometrics, also apply
+`20261004160000_add_student_biometric_safeguards.sql` and set
+`SCHOOL_SAFEGUARDS_ENABLED=true`. This extra flag prevents any school-facing
+query from using the new student preference columns before the migration.
+Staff face verification and biometric check-in fail closed until the school
+operator explicitly sets `SCHOOL_BIOMETRIC_APPROVED=true`, a nonempty internal
+approval reference, privacy-assessment reference, jurisdiction, a 1–3650 day
+biometric retention limit, and `SCHOOL_MANUAL_ATTENDANCE_ENABLED=true`. These
+gates also require the attendance-window and review features to be enabled so
+the manual route is available before school face enrollment begins. These
+settings record operator attestations, **not proof of legal compliance**. The
+school must obtain location-specific advice and retain the actual approval,
+assessment, permission records, privacy notice, and alternative-process policy
+outside this app. A teacher's checkbox alone does not establish valid consent.
+Before setting the operator flags, the school should record at least:
+
+- responsible decision-maker, approval date/reference, applicable jurisdiction,
+  and a review/expiry date;
+- purpose, necessity/proportionality analysis, applicable lawful basis and
+  child/parent permissions reviewed for that location;
+- data flow, suppliers, access roles, breach response, accuracy and bias testing;
+- a child-friendly notice, accessible manual check-in procedure, and evidence
+  that choosing it causes no attendance penalty;
+- retention periods for face samples **and** school records, deletion owner,
+  opt-out handling, and a schedule for the dry-run cleanup command.
+
+These are prompts for an actual school-approved assessment, not an assessment
+performed by this codebase.
+
 The teacher must check the student against the school's identity record in
 person, confirm that permission for biometric use has been recorded, enter the
 student number and their own password, and observe a live face scan. The scan
@@ -66,7 +95,9 @@ Apply `20261003200000_add_attendance_windows.sql` and then
 `20261004120000_add_attendance_review.sql` after the earlier school migrations.
 Set `SCHOOL_ATTENDANCE_ENABLED=true` and
 `SCHOOL_ATTENDANCE_REVIEW_ENABLED=true` on the backend only after both are
-applied. Check-in also requires `SCHOOL_ENROLLMENT_ENABLED=true`. These flags
+applied. School attendance requires `SCHOOL_SAFEGUARDS_ENABLED=true` after its
+migration. Biometric check-in additionally requires
+`SCHOOL_ENROLLMENT_ENABLED=true` and the operator safeguards above. These flags
 stay off by default so an automatic deployment never queries an unmigrated
 database or labels a scan as final presence. Set
 `SCHOOL_CHECKIN_WINDOW_MINUTES` to 1–15 (default 10); the backend clamps values
@@ -87,6 +118,51 @@ recorder. It does not automatically infer absence or guarantee physical
 presence against sophisticated presentation attacks; school policy and
 teacher supervision remain necessary.
 
+### Non-biometric attendance and withdrawal
+
+With `SCHOOL_MANUAL_ATTENDANCE_ENABLED=true`, the assigned teacher can verify
+the student's identity in person and record a manual check-in in the **same
+attendance window**. This needs no face profile, biometric approval, or camera.
+The teacher enters the student's school ID, attests to the in-person check,
+and gives a brief observation. It creates the same `needs_review` status as a
+face scan, with a reason in the attendance audit trail. The school must make
+this route operationally available without a penalty or delay; code cannot
+guarantee staffing or an equal real-world queue.
+
+A linked student can use **School privacy** to opt out with password
+confirmation. This deletes every face sample on that account, invalidates
+school verification, and also removes optional FaceLogin face sign-in.
+Password/passkey sign-in and manual attendance remain available. Re-registering
+a general FaceLogin profile does not undo school opt-out. School staff cannot
+override a student's opt-out through the verification screen.
+Only the assigned active teacher can open a window, make manual check-ins,
+verify school faces, or review/correct that class's attendance. Students can
+see only their own check-in and biometric-choice screens. The new preference
+columns inherit the school tables' backend-only Supabase RLS; anon and
+authenticated Data API roles remain denied. The cleanup command is for a
+trusted server operator, not a web endpoint.
+
+`SCHOOL_BIOMETRIC_RETENTION_DAYS` also makes school face approvals expire at
+the configured age. Run `flask purge-school-face-data` for a read-only count,
+then schedule `flask purge-school-face-data --apply` after validating the dry
+run. It deletes old school-linked face samples only when the latest school
+verification and all stored samples are older than the limit; it does not
+delete a newer personal profile. Opt-out attempts immediate deletion; if
+storage fails, school biometric use still stops and the cleanup command can
+retry pre-opt-out samples without deleting a newer personal profile. The command is
+**not scheduled automatically** by a GitHub push. Attendance, correction, and
+verification metadata are separate school records and require a school-approved
+records-retention/deletion schedule; this command does not erase those records.
+Because FaceLogin and school attendance share a face profile, retention or
+opt-out will also disable that account's optional face sign-in. Schools should
+review whether this coupling is acceptable before enabling biometrics.
+
+For UK context, the [ICO's school facial-recognition case study](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/cctv-and-video-surveillance/guidance-on-video-surveillance-including-cctv/case-study/)
+discusses an assessment, necessity/proportionality, children's consent and a
+genuine alternative. The ICO notes that this guidance is under review, and
+rules differ by jurisdiction. This document is an implementation runbook, not
+legal advice or a completed privacy assessment.
+
 ## Teacher review and corrections
 
 The assigned teacher can review each lesson's roster, including students whose
@@ -106,6 +182,6 @@ not change teacher-entered `present` rows or rows whose origin cannot be
 identified from the old schema. Review those older ambiguous records manually.
 
 Tests use disposable databases and never insert real student information:
-`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py tests/test_school_attendance_review.py`.
+`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py tests/test_school_attendance_review.py tests/test_school_safeguards.py`.
 PostgreSQL migration tests are
 opt-in with an isolated test database; see [PostgreSQL tests](postgres-tests.md).

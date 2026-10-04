@@ -10,13 +10,25 @@
 <div class="card">
     <p role="status">Present: {{ counts.present }} · Late: {{ counts.late }} · Absent: {{ counts.absent }} · Needs review: {{ counts.needs_review }} · Excused: {{ counts.excused }} · Unmarked: {{ counts.unmarked }}</p>
     {% if not can_correct %}<p class="alert alert-warning">Final decisions can be saved only after the lesson ends. Cancelled lessons cannot be reviewed.</p>{% endif %}
+    {% if manual_open %}<p>Non-biometric check-in is open. Verify the student in person and use the form below. It creates the same provisional “Needs review” status as a face scan.</p>{% endif %}
     {% if roster %}<div class="table-wrap" tabindex="0" role="region" aria-label="Student attendance review">
     <table><thead><tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Recorded</th><th scope="col">Decision and reason</th></tr></thead>
     <tbody>{% for student, record in roster %}<tr>
         <td translate="no">{{ student.student_number }} · {{ student.display_name }}</td>
         <td>{{ (record.status if record else 'unmarked')|replace('_', ' ')|title }}</td>
         <td>{% if record %}<time data-iso="{{ record.recorded_at.isoformat() }}">{{ record.recorded_at }}</time>{% else %}—{% endif %}</td>
-        <td>{% if can_correct %}
+        <td>{% if manual_open and not record %}
+            <form method="post" action="{{ url_for('school_attendance.manual_checkin', lesson_id=lesson.id, student_id=student.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="manual-number-{{ student.id }}">Student ID checked in person</label>
+                <input id="manual-number-{{ student.id }}" name="student_number" type="text" required maxlength="64" autocomplete="off">
+                <label for="manual-reason-{{ student.id }}">Observation</label>
+                <input id="manual-reason-{{ student.id }}" name="reason" type="text" required minlength="10" maxlength="480" autocomplete="off" placeholder="What you observed; avoid sensitive details">
+                <label><input type="checkbox" name="identity_checked" value="yes" required> I verified this student in person.</label>
+                <button type="submit" class="btn btn-secondary btn-sm">Save manual check-in</button>
+            </form>
+            {% endif %}
+            {% if can_correct %}
             <form method="post" action="{{ url_for('school_attendance.correct_attendance', lesson_id=lesson.id, student_id=student.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <label for="status-{{ student.id }}">Final status</label>

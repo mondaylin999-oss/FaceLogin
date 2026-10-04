@@ -218,7 +218,7 @@ def delete_face_data(user: User) -> int:
     try:
         with transactional(f"deleting face data for user_id={user.id}"):
             for row in rows:
-                _delete_image(row)
+                _delete_image(row, strict=True)
                 db.session.delete(row)
     except Exception:
         raise

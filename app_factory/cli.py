@@ -131,6 +131,40 @@ def register_cli(app: Flask) -> None:
         )
         click.secho(f"Removed {removed} expired face crop(s).", fg="green")
 
+    @app.cli.command("purge-school-face-data")
+    @click.option(
+        "--apply", is_flag=True, help="Delete expired school-linked face samples."
+    )
+    def purge_school_face_data(apply: bool) -> None:
+        """Dry-run by default; schedule --apply after policy approval."""
+        from services.school_retention_service import (
+            expired_school_face_user_ids,
+            purge_expired_school_faces,
+        )
+
+        if not app.config["SCHOOL_SAFEGUARDS_ENABLED"]:
+            raise click.ClickException("Apply the safeguards migration before cleanup.")
+        try:
+            if not apply:
+                count = len(expired_school_face_user_ids())
+                click.echo(
+                    f"Dry run: {count} school-linked account(s) eligible. No data deleted."
+                )
+                return
+            count, removed = purge_expired_school_faces()
+        except ValueError as error:
+            raise click.ClickException(str(error)) from None
+        except Exception:
+            logging.getLogger("facelogin.cleanup").exception(
+                "School face cleanup failed"
+            )
+            raise click.ClickException(
+                "School face cleanup failed; inspect server logs."
+            ) from None
+        click.echo(
+            f"Deleted {removed} face sample(s) from {count} school-linked account(s)."
+        )
+
     @app.cli.command("check-config")
     def check_config() -> None:
         """Print the effective configuration (secrets redacted)."""

@@ -168,6 +168,25 @@ class BaseConfig:
         "SCHOOL_ATTENDANCE_REVIEW_ENABLED", False
     )
     SCHOOL_CHECKIN_WINDOW_MINUTES: int = _env_int("SCHOOL_CHECKIN_WINDOW_MINUTES", 10)
+    #: Enable after the student-safeguards schema migration is applied.
+    SCHOOL_SAFEGUARDS_ENABLED: bool = _env_bool("SCHOOL_SAFEGUARDS_ENABLED", False)
+    #: Operator sign-off is required; these references are not legal validation.
+    SCHOOL_BIOMETRIC_APPROVED: bool = _env_bool("SCHOOL_BIOMETRIC_APPROVED", False)
+    SCHOOL_BIOMETRIC_APPROVAL_REFERENCE: str = os.environ.get(
+        "SCHOOL_BIOMETRIC_APPROVAL_REFERENCE", ""
+    )
+    SCHOOL_PRIVACY_ASSESSMENT_REFERENCE: str = os.environ.get(
+        "SCHOOL_PRIVACY_ASSESSMENT_REFERENCE", ""
+    )
+    SCHOOL_BIOMETRIC_JURISDICTION: str = os.environ.get(
+        "SCHOOL_BIOMETRIC_JURISDICTION", ""
+    )
+    SCHOOL_BIOMETRIC_RETENTION_DAYS: int = _env_int(
+        "SCHOOL_BIOMETRIC_RETENTION_DAYS", 0
+    )
+    SCHOOL_MANUAL_ATTENDANCE_ENABLED: bool = _env_bool(
+        "SCHOOL_MANUAL_ATTENDANCE_ENABLED", False
+    )
     #: Detector input size (width, height).  640 is the InsightFace default.
     FACE_DET_SIZE: int = _env_int("FACE_DET_SIZE", 640)
     #: Minimum detector confidence for a detection to be used at all.

@@ -17,7 +17,7 @@
     <div class="btn-row mt-4"><button type="button" class="btn btn-primary" id="school-scan-start">Start check-in scan</button>
         <button type="button" class="btn btn-secondary" id="school-scan-stop" hidden>Stop camera</button>
         <a class="btn btn-ghost" href="{{ url_for('school_attendance.student_lessons') }}">Back to classes</a></div>
-    {% else %}<div class="alert alert-warning" role="status">Check-in is unavailable. The window may be closed, attendance may already be recorded, or your face profile may need staff verification.</div>
+    {% else %}<div class="alert alert-warning" role="status">Face check-in is unavailable. If the window is open, ask your teacher for the supervised non-biometric check-in. It has the same attendance status and review process.</div>
         <a href="{{ url_for('school_attendance.student_lessons') }}">Back to classes</a>{% endif %}
 </div>
 {% endblock %}

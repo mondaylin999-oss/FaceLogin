@@ -16,7 +16,13 @@
         <dt>School ID number</dt><dd translate="no">{{ student.student_number }}</dd>
     </dl>
 
-    {% if face_ready %}
+    {% if student.biometric_opted_out %}
+    <div class="alert alert-warning" role="status">This student opted out of school facial recognition. Use supervised manual attendance.</div>
+    <a href="{{ url_for('school_enrollment.roster') }}">Back to roster</a>
+    {% elif not biometric_policy_ready %}
+    <div class="alert alert-warning" role="status">School facial recognition is paused until operator safeguards are complete.</div>
+    <a href="{{ url_for('school_enrollment.roster') }}">Back to roster</a>
+    {% elif face_ready %}
     <div class="field">
         <label for="school-student-number">Re-enter the student's school ID number</label>
         <input id="school-student-number" type="text" autocomplete="off" required maxlength="64">
@@ -57,7 +63,7 @@
 {% endblock %}
 
 {% block scripts %}
-{% if face_ready %}
+{% if face_ready and biometric_policy_ready and not student.biometric_opted_out %}
 <script src="{{ url_for('static', filename='js/camera.js') }}" nonce="{{ csp_nonce }}"></script>
 <script src="{{ url_for('static', filename='js/school_face_verify.js') }}" nonce="{{ csp_nonce }}"></script>
 {% endif %}

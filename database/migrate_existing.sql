@@ -267,8 +267,12 @@ CREATE TABLE IF NOT EXISTS students (
     display_name VARCHAR(120) NOT NULL,
     user_id INTEGER UNIQUE REFERENCES users(id) ON DELETE SET NULL,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    biometric_opted_out BOOLEAN NOT NULL DEFAULT FALSE,
+    biometric_opted_out_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE students ADD COLUMN IF NOT EXISTS biometric_opted_out BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS biometric_opted_out_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS teachers (
     id SERIAL PRIMARY KEY,
     employee_number VARCHAR(64) NOT NULL UNIQUE,

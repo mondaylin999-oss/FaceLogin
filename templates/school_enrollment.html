@@ -6,6 +6,7 @@
     <h1>School face enrollment</h1>
     <p>Verify students on your class roster in person. A student's own face registration is not school-verified until you complete the live check.</p>
 </div>
+{% if not biometric_policy_ready %}<div class="alert alert-warning" role="status">School facial recognition is paused until the school operator records approval, a privacy assessment, retention terms, jurisdiction, and a manual attendance alternative.</div>{% endif %}
 
 {% if rows %}
 <div class="card">
@@ -18,8 +19,8 @@
                     <td translate="no">{{ row.student.student_number }}</td>
                     <td translate="no">{{ row.student.display_name }}</td>
                     <td>{% if row.face_ready %}Enrolled{% else %}Not enrolled{% endif %}</td>
-                    <td>{% if row.verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td>
-                    <td>{% if row.face_ready %}<a href="{{ url_for('school_enrollment.verify_page', student_id=row.student.id) }}">Verify in person</a>{% else %}<span class="text-muted">Student must register a face first</span>{% endif %}</td>
+                    <td>{% if row.student.biometric_opted_out %}Opted out{% elif row.verified %}<span class="badge badge-ok">Verified</span>{% else %}<span class="badge badge-warn">Not verified</span>{% endif %}</td>
+                    <td>{% if row.student.biometric_opted_out %}Use manual attendance{% elif biometric_policy_ready and row.face_ready %}<a href="{{ url_for('school_enrollment.verify_page', student_id=row.student.id) }}">Verify in person</a>{% elif not biometric_policy_ready %}Biometrics paused{% else %}<span class="text-muted">Student must register a face first</span>{% endif %}</td>
                 </tr>
             {% endfor %}
             </tbody>

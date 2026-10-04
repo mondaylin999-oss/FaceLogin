@@ -7,7 +7,7 @@
 </div>
 {% if rows %}
 <div class="card"><div class="table-wrap" tabindex="0" role="region" aria-label="Your scheduled lessons">
-    <table><thead><tr><th scope="col">Class ID</th><th scope="col">Lesson start</th><th scope="col">Lesson end</th><th scope="col">Check-in window</th><th scope="col">Action</th></tr></thead>
+    <table><thead><tr><th scope="col">Class</th><th scope="col">Lesson start</th><th scope="col">Lesson end</th><th scope="col">Check-in window</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for row in rows %}<tr>
         <td translate="no">{{ row.school_class.code }} · {{ row.school_class.title }}</td>
         <td><time data-iso="{{ row.lesson.starts_at.isoformat() }}">{{ row.lesson.starts_at }}</time></td>
@@ -21,7 +21,8 @@
             <form method="post" action="{{ url_for('school_attendance.open_window', lesson_id=row.lesson.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-primary btn-sm">Open check-in</button>
             </form>
-            {% else %}—{% endif %}</td>
+            {% else %}—{% endif %}
+            <a href="{{ url_for('school_attendance.review_lesson', lesson_id=row.lesson.id) }}">Review attendance</a></td>
     </tr>{% endfor %}</tbody></table>
 </div></div>
 {% else %}<div class="empty"><h2>No scheduled lessons</h2><p>Ask the school administrator to schedule a lesson for one of your classes.</p></div>{% endif %}

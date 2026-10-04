@@ -6,7 +6,7 @@
     <table><thead><tr><th scope="col">Class ID</th><th scope="col">Lesson start</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
     <tbody>{% for row in rows %}<tr><td translate="no">{{ row.school_class.code }} · {{ row.school_class.title }}</td>
         <td><time data-iso="{{ row.lesson.starts_at.isoformat() }}">{{ row.lesson.starts_at }}</time></td>
-        <td>{% if row.checked_in %}Recorded{% else %}Not checked in{% endif %}</td>
+        <td>{% if row.checked_in %}Check-in recorded{% else %}Not checked in{% endif %}</td>
         <td>{% if not row.checked_in %}<a href="{{ url_for('school_attendance.checkin_page', lesson_id=row.lesson.id) }}">Check in</a>{% else %}—{% endif %}</td>
     </tr>{% endfor %}</tbody></table>
 </div></div>{% else %}<div class="empty"><h2>No open check-in windows</h2><p>Ask your teacher when attendance check-in will open.</p></div>{% endif %}

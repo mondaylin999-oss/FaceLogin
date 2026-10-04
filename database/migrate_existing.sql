@@ -322,9 +322,12 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     CONSTRAINT fk_attendance_enrollment FOREIGN KEY (student_id, class_id)
         REFERENCES class_enrollments(student_id, class_id),
     CONSTRAINT uq_attendance_lesson_student UNIQUE (lesson_id, student_id),
-    CONSTRAINT ck_attendance_status CHECK (status IN ('present', 'late', 'absent', 'excused'))
+    CONSTRAINT ck_attendance_status CHECK (status IN ('present', 'late', 'absent', 'excused', 'needs_review'))
 );
 CREATE INDEX IF NOT EXISTS ix_attendance_class_lesson ON attendance_records(class_id, lesson_id);
+ALTER TABLE attendance_records DROP CONSTRAINT IF EXISTS ck_attendance_status;
+ALTER TABLE attendance_records ADD CONSTRAINT ck_attendance_status
+    CHECK (status IN ('present', 'late', 'absent', 'excused', 'needs_review'));
 
 CREATE TABLE IF NOT EXISTS school_face_verifications (
     id SERIAL PRIMARY KEY,
@@ -347,6 +350,37 @@ CREATE TABLE IF NOT EXISTS attendance_windows (
     CONSTRAINT ck_attendance_window_order CHECK (closes_at > opens_at)
 );
 
+CREATE TABLE IF NOT EXISTS attendance_corrections (
+    id SERIAL PRIMARY KEY,
+    attendance_record_id INTEGER NOT NULL REFERENCES attendance_records(id),
+    teacher_id INTEGER REFERENCES teachers(id),
+    actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    previous_status VARCHAR(16),
+    new_status VARCHAR(16) NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_attendance_correction_status CHECK (new_status IN ('present', 'late', 'absent', 'excused', 'needs_review')),
+    CONSTRAINT ck_attendance_correction_reason CHECK (length(trim(reason)) >= 10)
+);
+CREATE INDEX IF NOT EXISTS ix_attendance_corrections_attendance_record_id ON attendance_corrections(attendance_record_id);
+CREATE INDEX IF NOT EXISTS ix_attendance_corrections_teacher_id ON attendance_corrections(teacher_id);
+
+-- Earlier app versions wrote a student's own face scan as final present.
+-- Reclassify only identifiable scan-origin rows and leave an explicit trace.
+INSERT INTO attendance_corrections
+    (attendance_record_id, previous_status, new_status, reason)
+SELECT ar.id, 'present', 'needs_review',
+       'System migration: student face check-in needs teacher review.'
+FROM attendance_records ar
+JOIN students s ON s.id = ar.student_id
+JOIN attendance_windows w ON w.lesson_id = ar.lesson_id
+WHERE ar.status = 'present' AND ar.recorded_by_user_id = s.user_id;
+UPDATE attendance_records ar
+SET status = 'needs_review'
+FROM students s, attendance_windows w
+WHERE s.id = ar.student_id AND w.lesson_id = ar.lesson_id
+  AND ar.status = 'present' AND ar.recorded_by_user_id = s.user_id;
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -355,7 +389,7 @@ COMMIT;
 SELECT table_name, column_name, data_type, is_nullable
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows', 'attendance_corrections')
 ORDER BY table_name, ordinal_position;
 
 SELECT 'users' AS table_name, COUNT(*) AS rows FROM users
@@ -371,4 +405,5 @@ UNION ALL SELECT 'class_enrollments', COUNT(*) FROM class_enrollments
 UNION ALL SELECT 'scheduled_lessons', COUNT(*) FROM scheduled_lessons
 UNION ALL SELECT 'attendance_records', COUNT(*) FROM attendance_records
 UNION ALL SELECT 'school_face_verifications', COUNT(*) FROM school_face_verifications
-UNION ALL SELECT 'attendance_windows', COUNT(*) FROM attendance_windows;
+UNION ALL SELECT 'attendance_windows', COUNT(*) FROM attendance_windows
+UNION ALL SELECT 'attendance_corrections', COUNT(*) FROM attendance_corrections;

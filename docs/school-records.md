@@ -14,7 +14,7 @@ cancelled. Store schedule times as UTC; convert to the school's timezone in a
 future teacher-facing workflow.
 
 `attendance_records` has one row per `(lesson_id, student_id)` and a status of
-present, late, absent, or excused. Composite foreign keys ensure the lesson and
+needs review, present, late, absent, or excused. Composite foreign keys ensure the lesson and
 student's enrollment belong to the same class. The database rejects duplicate
 rows, invalid statuses, impossible lesson times, and cross-class attendance.
 These are record-integrity rules, **not proof that a student was physically
@@ -62,10 +62,13 @@ anti-spoofing may be needed for school policy.
 
 ## In-class check-in
 
-Apply `20261003200000_add_attendance_windows.sql` after the earlier school
-migrations, then set `SCHOOL_ATTENDANCE_ENABLED=true` on the backend. It also
-requires `SCHOOL_ENROLLMENT_ENABLED=true`. The flag stays off by default so
-an automatic deployment never queries an unmigrated database. Set
+Apply `20261003200000_add_attendance_windows.sql` and then
+`20261004120000_add_attendance_review.sql` after the earlier school migrations.
+Set `SCHOOL_ATTENDANCE_ENABLED=true` and
+`SCHOOL_ATTENDANCE_REVIEW_ENABLED=true` on the backend only after both are
+applied. Check-in also requires `SCHOOL_ENROLLMENT_ENABLED=true`. These flags
+stay off by default so an automatic deployment never queries an unmigrated
+database or labels a scan as final presence. Set
 `SCHOOL_CHECKIN_WINDOW_MINUTES` to 1–15 (default 10); the backend clamps values
 outside that range. A teacher linked to the class may open its scheduled lesson
 once, only between its start and end times. The window closes automatically
@@ -79,11 +82,30 @@ student's currently staff-verified face profile (1:1); the code does not search
 all student faces. Before writing attendance, the server rechecks the window,
 enrollment, linked account, and verified profile version. The unique
 `(lesson_id, student_id)` constraint rejects simultaneous duplicate attempts.
-This records `present` with the student's account as recorder. It does not
-automatically infer absence or guarantee physical presence against sophisticated
-presentation attacks; school policy and teacher supervision remain necessary.
+This records a provisional `needs_review` with the student's account as
+recorder. It does not automatically infer absence or guarantee physical
+presence against sophisticated presentation attacks; school policy and
+teacher supervision remain necessary.
+
+## Teacher review and corrections
+
+The assigned teacher can review each lesson's roster, including students whose
+enrollments or class were later deactivated. The page shows explicit counts for
+present, late, absent, needs review, excused, and unmarked. A student without a
+check-in is *unmarked*, not automatically absent. After the lesson ends, the
+teacher may finalize or correct each status, including creating an absent row
+for an unmarked student. A reason of 10–500 characters is required. Every
+change inserts an `attendance_corrections` row in the same transaction as the
+attendance update, recording the previous and new status, teacher, time, and
+reason. There is no edit/delete endpoint for that history. Reasons should
+describe classroom observations without unnecessary sensitive information.
+
+The review migration reclassifies identifiable earlier student-origin face
+check-ins from `present` to `needs_review`, with a system audit entry. It does
+not change teacher-entered `present` rows or rows whose origin cannot be
+identified from the old schema. Review those older ambiguous records manually.
 
 Tests use disposable databases and never insert real student information:
-`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py`.
+`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py tests/test_school_attendance_review.py`.
 PostgreSQL migration tests are
 opt-in with an isolated test database; see [PostgreSQL tests](postgres-tests.md).

@@ -147,7 +147,7 @@ class AttendanceRecord(db.Model):
             "lesson_id", "student_id", name="uq_attendance_lesson_student"
         ),
         db.CheckConstraint(
-            "status IN ('present', 'late', 'absent', 'excused')",
+            "status IN ('present', 'late', 'absent', 'excused', 'needs_review')",
             name="ck_attendance_status",
         ),
         db.Index("ix_attendance_class_lesson", "class_id", "lesson_id"),
@@ -172,6 +172,39 @@ class AttendanceWindow(db.Model):
 
     __table_args__ = (
         db.CheckConstraint("closes_at > opens_at", name="ck_attendance_window_order"),
+    )
+
+
+class AttendanceCorrection(db.Model):
+    """Append-only explanation for each staff attendance decision."""
+
+    __tablename__ = "attendance_corrections"
+
+    id: Mapped[int] = db.Column(db.Integer, primary_key=True)
+    attendance_record_id: Mapped[int] = db.Column(
+        db.Integer, db.ForeignKey("attendance_records.id"), nullable=False, index=True
+    )
+    teacher_id: Mapped[int | None] = db.Column(
+        db.Integer, db.ForeignKey("teachers.id"), index=True
+    )
+    actor_user_id: Mapped[int | None] = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    previous_status: Mapped[str | None] = db.Column(db.String(16))
+    new_status: Mapped[str] = db.Column(db.String(16), nullable=False)
+    reason: Mapped[str] = db.Column(db.String(500), nullable=False)
+    created_at: Mapped[datetime] = db.Column(
+        db.DateTime(timezone=True), nullable=False, default=_utcnow
+    )
+
+    __table_args__ = (
+        db.CheckConstraint(
+            "new_status IN ('present', 'late', 'absent', 'excused', 'needs_review')",
+            name="ck_attendance_correction_status",
+        ),
+        db.CheckConstraint(
+            "length(trim(reason)) >= 10", name="ck_attendance_correction_reason"
+        ),
     )
 
 

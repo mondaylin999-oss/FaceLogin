@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from extensions import db
 from models.school import (
+    AttendanceCorrection,
     AttendanceRecord,
     AttendanceWindow,
     ClassEnrollment,
@@ -29,18 +30,18 @@ def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
 
 
-def teacher_lesson(teacher: Teacher, lesson_id: int) -> ScheduledLesson | None:
-    return (
-        ScheduledLesson.query.join(
-            SchoolClass, SchoolClass.id == ScheduledLesson.class_id
-        )
-        .filter(
-            ScheduledLesson.id == lesson_id,
-            SchoolClass.teacher_id == teacher.id,
-            SchoolClass.is_active.is_(True),
-        )
-        .one_or_none()
+def teacher_lesson(
+    teacher: Teacher, lesson_id: int, *, include_inactive: bool = False
+) -> ScheduledLesson | None:
+    query = ScheduledLesson.query.join(
+        SchoolClass, SchoolClass.id == ScheduledLesson.class_id
+    ).filter(
+        ScheduledLesson.id == lesson_id,
+        SchoolClass.teacher_id == teacher.id,
     )
+    if not include_inactive:
+        query = query.filter(SchoolClass.is_active.is_(True))
+    return query.one_or_none()
 
 
 def student_for_user(user) -> Student | None:
@@ -157,10 +158,117 @@ def record_checkin(
                     class_id=lesson.class_id,
                     lesson_id=lesson.id,
                     student_id=student.id,
-                    status="present",
+                    status="needs_review",
                     recorded_by_user_id=user_id,
                 )
             )
     except IntegrityError:
         return "duplicate"
     return "recorded"
+
+
+REVIEW_STATUSES = frozenset({"present", "late", "absent", "excused", "needs_review"})
+
+
+def roster_for_review(lesson: ScheduledLesson):
+    """Include historical enrollments, even if later deactivated."""
+    records = {
+        record.student_id: record
+        for record in AttendanceRecord.query.filter_by(lesson_id=lesson.id).all()
+    }
+    enrollments = ClassEnrollment.query.filter_by(class_id=lesson.class_id).all()
+    student_ids = [
+        enrollment.student_id
+        for enrollment in enrollments
+        if _aware(enrollment.enrolled_at) <= _aware(lesson.ends_at)
+        or enrollment.student_id in records
+    ]
+    students = (
+        Student.query.filter(Student.id.in_(student_ids))
+        .order_by(Student.student_number)
+        .all()
+    )
+    return [(student, records.get(student.id)) for student in students]
+
+
+def corrections_for_lesson(lesson: ScheduledLesson):
+    return (
+        db.session.query(AttendanceCorrection, Student, Teacher)
+        .join(
+            AttendanceRecord,
+            AttendanceRecord.id == AttendanceCorrection.attendance_record_id,
+        )
+        .join(Student, Student.id == AttendanceRecord.student_id)
+        .outerjoin(Teacher, Teacher.id == AttendanceCorrection.teacher_id)
+        .filter(AttendanceRecord.lesson_id == lesson.id)
+        .order_by(
+            AttendanceCorrection.created_at.desc(), AttendanceCorrection.id.desc()
+        )
+        .all()
+    )
+
+
+def apply_correction(
+    teacher: Teacher,
+    lesson_id: int,
+    student_id: int,
+    actor_user_id: int,
+    new_status: str,
+    reason: str,
+) -> str:
+    """Persist the decision and immutable explanation in one transaction."""
+    if not teacher.is_active or teacher.user_id != actor_user_id:
+        return "not_found"
+    if new_status not in REVIEW_STATUSES:
+        return "invalid_status"
+    reason = reason.strip()
+    if not 10 <= len(reason) <= 500:
+        return "invalid_reason"
+    lesson = teacher_lesson(teacher, lesson_id, include_inactive=True)
+    if lesson is None:
+        return "not_found"
+    if lesson.status == "cancelled" or utcnow() < _aware(lesson.ends_at):
+        return "too_early"
+    enrolled = ClassEnrollment.query.filter_by(
+        class_id=lesson.class_id, student_id=student_id
+    ).first()
+    if enrolled is None or (
+        _aware(enrolled.enrolled_at) > _aware(lesson.ends_at)
+        and not has_checked_in(lesson.id, student_id)
+    ):
+        return "student_not_found"
+    record = (
+        AttendanceRecord.query.filter_by(lesson_id=lesson_id, student_id=student_id)
+        .with_for_update()
+        .first()
+    )
+    previous_status = record.status if record is not None else None
+    if previous_status == new_status:
+        return "no_change"
+    try:
+        with transactional("correcting school attendance"):
+            if record is None:
+                record = AttendanceRecord(
+                    class_id=lesson.class_id,
+                    lesson_id=lesson.id,
+                    student_id=student_id,
+                    status=new_status,
+                    recorded_by_user_id=actor_user_id,
+                )
+                db.session.add(record)
+                db.session.flush()
+            else:
+                record.status = new_status
+            db.session.add(
+                AttendanceCorrection(
+                    attendance_record_id=record.id,
+                    teacher_id=teacher.id,
+                    actor_user_id=actor_user_id,
+                    previous_status=previous_status,
+                    new_status=new_status,
+                    reason=reason,
+                )
+            )
+    except IntegrityError:
+        return "conflict"
+    return "updated"

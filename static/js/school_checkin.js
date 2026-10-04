@@ -38,7 +38,7 @@
             if (!running) { return; }
             var data = result.data || {};
             if (result.ok && data.redirect) {
-                end(data.message || "Attendance recorded.", "ok");
+                end(data.message || "Check-in saved for teacher review.", "ok");
                 window.location.href = data.redirect; return;
             }
             if (result.ok && data.state) {

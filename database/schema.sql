@@ -238,7 +238,7 @@ CREATE TABLE IF NOT EXISTS attendance_records (
     CONSTRAINT fk_attendance_enrollment FOREIGN KEY (student_id, class_id)
         REFERENCES class_enrollments(student_id, class_id),
     CONSTRAINT uq_attendance_lesson_student UNIQUE (lesson_id, student_id),
-    CONSTRAINT ck_attendance_status CHECK (status IN ('present', 'late', 'absent', 'excused'))
+    CONSTRAINT ck_attendance_status CHECK (status IN ('present', 'late', 'absent', 'excused', 'needs_review'))
 );
 CREATE INDEX IF NOT EXISTS ix_attendance_class_lesson ON attendance_records(class_id, lesson_id);
 
@@ -263,6 +263,21 @@ CREATE TABLE IF NOT EXISTS attendance_windows (
     CONSTRAINT ck_attendance_window_order CHECK (closes_at > opens_at)
 );
 
+CREATE TABLE IF NOT EXISTS attendance_corrections (
+    id SERIAL PRIMARY KEY,
+    attendance_record_id INTEGER NOT NULL REFERENCES attendance_records(id),
+    teacher_id INTEGER REFERENCES teachers(id),
+    actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    previous_status VARCHAR(16),
+    new_status VARCHAR(16) NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_attendance_correction_status CHECK (new_status IN ('present', 'late', 'absent', 'excused', 'needs_review')),
+    CONSTRAINT ck_attendance_correction_reason CHECK (length(trim(reason)) >= 10)
+);
+CREATE INDEX IF NOT EXISTS ix_attendance_corrections_attendance_record_id ON attendance_corrections(attendance_record_id);
+CREATE INDEX IF NOT EXISTS ix_attendance_corrections_teacher_id ON attendance_corrections(teacher_id);
+
 COMMIT;
 
 -- ---------------------------------------------------------------------------
@@ -271,11 +286,11 @@ COMMIT;
 SELECT table_name
 FROM information_schema.tables
 WHERE table_schema = 'public'
-  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows')
+  AND table_name IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows', 'attendance_corrections')
 ORDER BY table_name;
 
 SELECT tablename, indexname
 FROM pg_indexes
 WHERE schemaname = 'public'
-  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows')
+  AND tablename IN ('users', 'face_data', 'login_logs', 'passkey_credentials', 'session_records', 'security_events', 'students', 'teachers', 'school_classes', 'class_enrollments', 'scheduled_lessons', 'attendance_records', 'school_face_verifications', 'attendance_windows', 'attendance_corrections')
 ORDER BY tablename, indexname;

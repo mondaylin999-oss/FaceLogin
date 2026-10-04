@@ -28,6 +28,7 @@ def _setup(app, db, client, make_user, detector):
     app.config.update(
         SCHOOL_ENROLLMENT_ENABLED=True,
         SCHOOL_ATTENDANCE_ENABLED=True,
+        SCHOOL_ATTENDANCE_REVIEW_ENABLED=True,
         LIVENESS_ENABLED=True,
     )
     teacher_user = make_user("attendance-teacher", PASSWORD)
@@ -190,7 +191,7 @@ def test_teacher_opens_once_and_student_checks_in_only_once(
     assert record.lesson_id == setup.lesson.id
     assert record.student_id == setup.student.id
     assert record.recorded_by_user_id == setup.student_user.id
-    assert record.status == "present"
+    assert record.status == "needs_review"
     assert _start(client, setup).status_code == 409
     assert AttendanceRecord.query.count() == 1
 

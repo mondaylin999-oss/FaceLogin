@@ -163,6 +163,10 @@ class BaseConfig:
     SCHOOL_ENROLLMENT_ENABLED: bool = _env_bool("SCHOOL_ENROLLMENT_ENABLED", False)
     #: Enable only after the attendance-window migration is applied.
     SCHOOL_ATTENDANCE_ENABLED: bool = _env_bool("SCHOOL_ATTENDANCE_ENABLED", False)
+    #: Required before new scans can write a provisional needs_review status.
+    SCHOOL_ATTENDANCE_REVIEW_ENABLED: bool = _env_bool(
+        "SCHOOL_ATTENDANCE_REVIEW_ENABLED", False
+    )
     SCHOOL_CHECKIN_WINDOW_MINUTES: int = _env_int("SCHOOL_CHECKIN_WINDOW_MINUTES", 10)
     #: Detector input size (width, height).  640 is the InsightFace default.
     FACE_DET_SIZE: int = _env_int("FACE_DET_SIZE", 640)

@@ -45,6 +45,7 @@ def _enabled():
     if not (
         current_app.config["SCHOOL_ENROLLMENT_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_ENABLED"]
+        and current_app.config["SCHOOL_ATTENDANCE_REVIEW_ENABLED"]
     ):
         abort(404)
 
@@ -76,6 +77,7 @@ def school_attendance_navigation():
     if not (
         current_app.config["SCHOOL_ENROLLMENT_ENABLED"]
         and current_app.config["SCHOOL_ATTENDANCE_ENABLED"]
+        and current_app.config["SCHOOL_ATTENDANCE_REVIEW_ENABLED"]
         and current_user.is_authenticated
     ):
         return {"school_student": False, "school_attendance_staff": False}
@@ -94,7 +96,7 @@ def teacher_lessons():
         ScheduledLesson.query.join(
             SchoolClass, SchoolClass.id == ScheduledLesson.class_id
         )
-        .filter(SchoolClass.teacher_id == teacher.id, SchoolClass.is_active.is_(True))
+        .filter(SchoolClass.teacher_id == teacher.id)
         .order_by(ScheduledLesson.starts_at.desc())
         .limit(50)
         .all()
@@ -114,7 +116,8 @@ def teacher_lessons():
                 "school_class": classes[lesson.class_id],
                 "window": window,
                 "open": attendance.window_is_open(lesson, window),
-                "can_open": window is None
+                "can_open": classes[lesson.class_id].is_active
+                and window is None
                 and lesson.status == "scheduled"
                 and attendance._aware(lesson.starts_at)
                 <= attendance.utcnow()
@@ -173,6 +176,64 @@ def close_window(lesson_id: int):
             current_user, "attendance_window_closed", details=f"lesson_id={lesson_id}"
         )
     return redirect(url_for("school_attendance.teacher_lessons"))
+
+
+@bp.get("/school/attendance/<int:lesson_id>/review")
+@login_required
+def review_lesson(lesson_id: int):
+    teacher = _teacher()
+    lesson = attendance.teacher_lesson(teacher, lesson_id, include_inactive=True)
+    if lesson is None:
+        abort(404)
+    school_class = SchoolClass.query.filter_by(id=lesson.class_id).one()
+    roster = attendance.roster_for_review(lesson)
+    counts = {status: 0 for status in (*sorted(attendance.REVIEW_STATUSES), "unmarked")}
+    for _, record in roster:
+        counts[record.status if record is not None else "unmarked"] += 1
+    response = current_app.make_response(
+        render_template(
+            "school_attendance_review.html",
+            lesson=lesson,
+            school_class=school_class,
+            roster=roster,
+            counts=counts,
+            corrections=attendance.corrections_for_lesson(lesson),
+            can_correct=lesson.status != "cancelled"
+            and attendance.utcnow() >= attendance._aware(lesson.ends_at),
+        )
+    )
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    return response
+
+
+@bp.post("/school/attendance/<int:lesson_id>/review/<int:student_id>")
+@login_required
+@limiter.limit("30 per hour")
+def correct_attendance(lesson_id: int, student_id: int):
+    teacher = _teacher()
+    result = attendance.apply_correction(
+        teacher,
+        lesson_id,
+        student_id,
+        current_user.id,
+        request.form.get("status", ""),
+        request.form.get("reason", ""),
+    )
+    if result in {"not_found", "student_not_found"}:
+        abort(404)
+    if result in {"invalid_status", "invalid_reason"}:
+        abort(400)
+    if result in {"too_early", "conflict"}:
+        abort(409)
+    if result == "updated":
+        record_security_event(
+            current_user, "attendance_corrected", details=f"lesson_id={lesson_id}"
+        )
+        flash("Attendance decision saved with its reason.", "success")
+    else:
+        flash("That student already has this status; no change was saved.", "error")
+    return redirect(url_for("school_attendance.review_lesson", lesson_id=lesson_id))
 
 
 @bp.get("/school/check-in")
@@ -397,6 +458,6 @@ def checkin_frame(lesson_id: int):
         "School attendance recorded lesson_id=%s student_id=%s", lesson_id, student.id
     )
     return ok(
-        "Attendance recorded for this lesson.",
+        "Check-in saved for teacher review.",
         redirect=url_for("school_attendance.student_lessons"),
     )

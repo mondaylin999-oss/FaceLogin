@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Review attendance · FaceLogin{% endblock %}
+{% block content %}
+<div class="page-head">
+    <h1>Review attendance</h1>
+    <p translate="no">{{ school_class.code }} · {{ school_class.title }}</p>
+    <p>Scheduled lesson end: <time data-iso="{{ lesson.ends_at.isoformat() }}">{{ lesson.ends_at }}</time>. A face scan records a check-in attempt, not that the student stayed for the lesson. Confirm final attendance using your classroom observations.</p>
+    <a href="{{ url_for('school_attendance.teacher_lessons') }}">Back to lessons</a>
+</div>
+<div class="card">
+    <p role="status">Present: {{ counts.present }} · Late: {{ counts.late }} · Absent: {{ counts.absent }} · Needs review: {{ counts.needs_review }} · Excused: {{ counts.excused }} · Unmarked: {{ counts.unmarked }}</p>
+    {% if not can_correct %}<p class="alert alert-warning">Final decisions can be saved only after the lesson ends. Cancelled lessons cannot be reviewed.</p>{% endif %}
+    {% if roster %}<div class="table-wrap" tabindex="0" role="region" aria-label="Student attendance review">
+    <table><thead><tr><th scope="col">Student</th><th scope="col">Status</th><th scope="col">Recorded</th><th scope="col">Decision and reason</th></tr></thead>
+    <tbody>{% for student, record in roster %}<tr>
+        <td translate="no">{{ student.student_number }} · {{ student.display_name }}</td>
+        <td>{{ (record.status if record else 'unmarked')|replace('_', ' ')|title }}</td>
+        <td>{% if record %}<time data-iso="{{ record.recorded_at.isoformat() }}">{{ record.recorded_at }}</time>{% else %}—{% endif %}</td>
+        <td>{% if can_correct %}
+            <form method="post" action="{{ url_for('school_attendance.correct_attendance', lesson_id=lesson.id, student_id=student.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="status-{{ student.id }}">Final status</label>
+                <select id="status-{{ student.id }}" name="status" required>
+                    <option value="" selected>Select</option>
+                    <option value="present">Present</option>
+                    <option value="late">Late</option>
+                    <option value="absent">Absent</option>
+                    <option value="excused">Excused</option>
+                    <option value="needs_review">Needs review</option>
+                </select>
+                <label for="reason-{{ student.id }}">Reason for decision</label>
+                <input id="reason-{{ student.id }}" name="reason" type="text" required minlength="10" maxlength="500" autocomplete="off" placeholder="What you observed; avoid sensitive details">
+                <button type="submit" class="btn btn-secondary btn-sm">Save decision</button>
+            </form>
+            {% else %}Review unavailable{% endif %}</td>
+    </tr>{% endfor %}</tbody></table>
+    </div>{% else %}<p>No enrolled students for this lesson.</p>{% endif %}
+</div>
+<div class="card">
+    <h2>Decision history</h2>
+    {% if corrections %}<div class="table-wrap" tabindex="0" role="region" aria-label="Attendance decision history">
+    <table><thead><tr><th scope="col">Time</th><th scope="col">Student</th><th scope="col">Changed by</th><th scope="col">Change</th><th scope="col">Reason</th></tr></thead>
+    <tbody>{% for correction, student, actor in corrections %}<tr>
+        <td><time data-iso="{{ correction.created_at.isoformat() }}">{{ correction.created_at }}</time></td>
+        <td translate="no">{{ student.student_number }} · {{ student.display_name }}</td>
+        <td>{% if actor %}<span translate="no">{{ actor.display_name }}</span>{% else %}System migration{% endif %}</td>
+        <td>{{ (correction.previous_status or 'unmarked')|replace('_', ' ')|title }} → {{ correction.new_status|replace('_', ' ')|title }}</td>
+        <td>{{ correction.reason }}</td>
+    </tr>{% endfor %}</tbody></table>
+    </div>{% else %}<p>No decisions or corrections recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

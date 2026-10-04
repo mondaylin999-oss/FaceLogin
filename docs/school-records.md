@@ -51,7 +51,13 @@ Staff face verification and biometric check-in fail closed until the school
 operator explicitly sets `SCHOOL_BIOMETRIC_APPROVED=true`, a nonempty internal
 approval reference, privacy-assessment reference, jurisdiction, a 1–3650 day
 biometric retention limit, and `SCHOOL_MANUAL_ATTENDANCE_ENABLED=true`. These
-gates also require the attendance-window and review features to be enabled so
+gates also require a separately approved, documented school pilot via
+`SCHOOL_PILOT_APPROVED=true`, `SCHOOL_PILOT_REPORT_REFERENCE`, and an ISO
+`SCHOOL_PILOT_REVIEW_BY` date that has not passed. An expired pilot sign-off
+stops school face verification/check-in without stopping supervised manual
+attendance. The report reference is an operator attestation, not a machine
+assessment of the report or evidence of a safe error rate. The gates also
+require the attendance-window and review features to be enabled so
 the manual route is available before school face enrollment begins. These
 settings record operator attestations, **not proof of legal compliance**. The
 school must obtain location-specific advice and retain the actual approval,
@@ -163,6 +169,70 @@ genuine alternative. The ICO notes that this guidance is under review, and
 rules differ by jurisdiction. This document is an implementation runbook, not
 legal advice or a completed privacy assessment.
 
+## Pilot before school biometric use
+
+The checked-in synthetic recognition and liveness tests do **not** measure
+performance on children, school cameras, or presentation attacks. Before
+enabling school biometrics, obtain the school's local approval and permissions
+for a supervised pilot, then use the actual devices, heights, lighting,
+classroom positions, age ranges, glasses/headwear, and network conditions.
+Begin with authorized adult/synthetic trials; involve children only after the
+school has approved the specific pilot and its privacy/retention process.
+Keep manual attendance available throughout. Never use a pilot scan to mark
+real attendance or disadvantage a child who declines a scan.
+
+For each *end-to-end 1:1 attempt*, record the claimed identity, true outcome,
+conditions, and reason for a rejection in the school's restricted pilot record.
+Test genuine students, consented different-person attempts, printed/photos-on-
+screen attacks, and video replay. Also test refusals, duplicate check-ins,
+camera failures, and teacher-supervised manual check-in. Use more than one
+session/day so enrollment and check-in are not captured under identical light.
+Do not stage attacks against a real attendance deployment. The school must
+retain raw evidence only for its approved period and restrict access; do not
+commit images, embeddings, student IDs, or case notes to GitHub.
+
+Export **only** five non-identifying columns to a local CSV:
+
+```text
+lighting,camera,age_group,attempt_type,accepted
+classroom,webcam_a,under_12,genuine,1
+dim,webcam_b,teen,impostor,0
+classroom,webcam_a,under_12,photo,0
+classroom,webcam_a,under_12,video,0
+```
+
+Use `python verify/school_pilot.py path/to/local-pilot.csv`. `accepted=1`
+means the full school biometric flow accepted the attempt, not just that a
+face-distance comparison succeeded. The reporter shows genuine false rejects,
+impostor false matches, and photo/video spoof accepts overall and by lighting,
+camera, and broad age group. Cells with fewer than ten attempts are suppressed
+in breakdowns. It rejects extra columns to reduce accidental export of IDs;
+**the operator must still ensure labels do not identify a person**. Keep the
+CSV outside the repository and delete it under the school's pilot retention
+policy. A missing attempt category gives an incomplete-pilot exit status.
+
+The school must set written acceptance limits *before* testing, review every
+false match and accepted spoof, compare false-reject rates across relevant
+groups and conditions, confirm that the manual route is equally practical,
+and document any remediation/retest and decision. A zero-error small sample
+does not establish safety. The current head-turn check is **not dedicated
+presentation-attack detection** and may fail against prepared video, masks,
+or deepfakes; an accepted spoof is a no-go, not a result to average away.
+Known in-process challenge replay concurrency risk is documented in
+[liveness tests](liveness-deterministic-tests.md) and should be resolved before
+real biometric use. Only after addressing these risks and independently
+reviewing the pilot should an operator set the pilot sign-off flags. Renew the
+pilot after material camera, model, threshold, challenge, or population
+changes, and before its review-by date. The app does not itself conduct or
+validate a real school pilot.
+
+NIST's [face-recognition demographic evaluation](https://pages.nist.gov/frvt/html/frvt_demographics.html)
+notes image-quality and demographic effects. Its current
+[authentication guidance](https://pages.nist.gov/800-63-4/sp800-63b.html)
+calls for facial presentation-attack detection and a non-biometric option in
+its covered authentication context. Those publications inform this protocol;
+they do not certify this particular app or set a school-specific legal standard.
+
 ## Teacher review and corrections
 
 The assigned teacher can review each lesson's roster, including students whose
@@ -182,6 +252,6 @@ not change teacher-entered `present` rows or rows whose origin cannot be
 identified from the old schema. Review those older ambiguous records manually.
 
 Tests use disposable databases and never insert real student information:
-`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py tests/test_school_attendance_review.py tests/test_school_safeguards.py`.
+`python -m pytest tests/test_school_records.py tests/test_school_face_verification.py tests/test_school_attendance.py tests/test_school_attendance_review.py tests/test_school_safeguards.py tests/test_school_pilot.py`.
 PostgreSQL migration tests are
 opt-in with an isolated test database; see [PostgreSQL tests](postgres-tests.md).

@@ -16,6 +16,9 @@ uploads/faces/*
 !uploads/faces/.gitkeep
 *.npy
 *.embedding
+# Keep local school pilot observations/results out of version control.
+pilot-results/
+school-pilot-*.csv
 
 # --- Python ----------------------------------------------------------------
 venv/

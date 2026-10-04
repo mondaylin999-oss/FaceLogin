@@ -34,6 +34,10 @@ def test_biometric_gate_requires_all_operator_attestations(
     assert school_policy_service.policy_ready()
     for key, value in (
         ("SCHOOL_BIOMETRIC_APPROVED", False),
+        ("SCHOOL_PILOT_APPROVED", False),
+        ("SCHOOL_PILOT_REPORT_REFERENCE", ""),
+        ("SCHOOL_PILOT_REVIEW_BY", ""),
+        ("SCHOOL_PILOT_REVIEW_BY", "2000-01-01"),
         ("SCHOOL_BIOMETRIC_APPROVAL_REFERENCE", ""),
         ("SCHOOL_PRIVACY_ASSESSMENT_REFERENCE", ""),
         ("SCHOOL_BIOMETRIC_JURISDICTION", ""),
@@ -52,6 +56,34 @@ def test_biometric_gate_requires_all_operator_attestations(
             json={"student_number": setup.student.student_number},
         ).status_code
         == 403
+    )
+
+
+def test_expired_pilot_blocks_biometrics_but_not_manual_checkin(
+    app, db, client, make_user, detector
+):
+    setup = _setup(app, db, client, make_user, detector)
+    app.config["SCHOOL_PILOT_REVIEW_BY"] = "2000-01-01"
+    assert not school_policy_service.policy_ready()
+    assert not school_face_service.is_school_face_verified(setup.student)
+    assert (
+        client.post(
+            f"/api/school/students/{setup.student.id}/verify-face/challenge",
+            json={"student_number": setup.student.student_number},
+        ).status_code
+        == 403
+    )
+    assert _open(client, setup).status_code == 302
+    assert (
+        client.post(
+            f"/school/attendance/{setup.lesson.id}/manual/{setup.student.id}",
+            data={
+                "student_number": "AS-1",
+                "reason": "Student checked at classroom door",
+                "identity_checked": "yes",
+            },
+        ).status_code
+        == 302
     )
 
 

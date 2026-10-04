@@ -172,6 +172,12 @@ class BaseConfig:
     SCHOOL_SAFEGUARDS_ENABLED: bool = _env_bool("SCHOOL_SAFEGUARDS_ENABLED", False)
     #: Operator sign-off is required; these references are not legal validation.
     SCHOOL_BIOMETRIC_APPROVED: bool = _env_bool("SCHOOL_BIOMETRIC_APPROVED", False)
+    #: Separate sign-off for a real-world school pilot; never inferred from tests.
+    SCHOOL_PILOT_APPROVED: bool = _env_bool("SCHOOL_PILOT_APPROVED", False)
+    SCHOOL_PILOT_REPORT_REFERENCE: str = os.environ.get(
+        "SCHOOL_PILOT_REPORT_REFERENCE", ""
+    )
+    SCHOOL_PILOT_REVIEW_BY: str = os.environ.get("SCHOOL_PILOT_REVIEW_BY", "")
     SCHOOL_BIOMETRIC_APPROVAL_REFERENCE: str = os.environ.get(
         "SCHOOL_BIOMETRIC_APPROVAL_REFERENCE", ""
     )
